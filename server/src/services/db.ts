@@ -25,6 +25,8 @@ export class MemoryDatabase {
   fulfillments: any[] = [];
   auditLogs: any[] = [];
   notifications: any[] = [];
+  aiUsage: any[] = [];
+  aiConversations: any[] = [];
 
   constructor() {
     this.seedDefaults();

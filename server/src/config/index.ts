@@ -18,6 +18,8 @@ const envSchema = z.object({
   SUPPLIER_API_BASE_URL: z.string().default("https://api-sg.aliexpress.com/sync"),
   SUPPLIER_CLIENT_ID: z.string().default("mock_supplier_client_id"),
   SUPPLIER_CLIENT_SECRET: z.string().default("mock_supplier_client_secret"),
+  OPENAI_API_KEY: z.string().optional().default(""),
+  OPENAI_MODEL: z.string().default("gpt-4o"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

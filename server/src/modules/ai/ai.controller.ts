@@ -11,7 +11,13 @@ export class AiStoreController {
   async generateStore(req: Request, res: Response, next: NextFunction) {
     try {
       const validated = generateStoreSchema.parse(req.body);
-      const generated = await aiStoreService.generateStoreFromPrompt(validated);
+      const userId = req.user!.userId;
+
+      const generated = await aiStoreService.generateStoreFromPrompt({
+        ...validated,
+        userId,
+      });
+
       sendSuccess(res, generated, "AI store configuration generated successfully.", 200);
     } catch (err) {
       next(err);
@@ -21,10 +27,20 @@ export class AiStoreController {
   async modifyStore(req: Request, res: Response, next: NextFunction) {
     try {
       const validated = modifyStoreSchema.parse(req.body);
+      const userId = req.user!.userId;
+
+      // Verify tenant ownership if modifying a specific store
+      if (validated.storeId) {
+        await aiStoreService.verifyStoreOwnership(userId, validated.storeId);
+      }
+
       const result = await aiStoreService.modifyStoreConfig({
         prompt: validated.prompt,
         currentConfig: validated.currentConfig as any,
+        storeId: validated.storeId,
+        userId,
       });
+
       sendSuccess(res, result, "Store configuration updated successfully.", 200);
     } catch (err) {
       next(err);
@@ -35,6 +51,7 @@ export class AiStoreController {
     try {
       const validated = saveGeneratedStoreSchema.parse(req.body);
       const userId = req.user!.userId;
+
       const result = await aiStoreService.saveOrPublishStore(userId, {
         storeId: validated.storeId,
         name: validated.name,
@@ -43,6 +60,7 @@ export class AiStoreController {
         products: validated.products,
         publishNow: validated.publishNow,
       });
+
       sendSuccess(
         res,
         result,
@@ -51,6 +69,28 @@ export class AiStoreController {
           : "Store draft saved successfully.",
         200
       );
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getConversations(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = req.user!.userId;
+      const storeId = req.query.storeId as string | undefined;
+
+      const conversations = await aiStoreService.getUserConversations(userId, storeId);
+      sendSuccess(res, conversations, "AI conversations retrieved successfully.", 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getUsage(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = req.user!.userId;
+      const usage = await aiStoreService.getUserAiUsage(userId);
+      sendSuccess(res, usage, "AI usage stats retrieved successfully.", 200);
     } catch (err) {
       next(err);
     }

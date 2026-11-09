@@ -1,7 +1,4 @@
-const envApiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-const API_BASE_URL = envApiUrl.endsWith("/api/v1")
-  ? envApiUrl
-  : `${envApiUrl.replace(/\/$/, "")}/api/v1`;
+const API_BASE_URL = `${process.env.NEXT_PUBLIC_API_URL}/api/v1`;
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;

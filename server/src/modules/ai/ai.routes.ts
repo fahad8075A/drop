@@ -7,8 +7,29 @@ const router = Router();
 // Protect all AI Store Generator routes with user authentication
 router.use(requireAuth);
 
-router.post("/generate", (req, res, next) => aiStoreController.generateStore(req, res, next));
-router.post("/modify", (req, res, next) => aiStoreController.modifyStore(req, res, next));
-router.post("/save", (req, res, next) => aiStoreController.saveOrPublish(req, res, next));
+// Store generation endpoints (supports both new /generate-store and legacy /generate)
+router.post(["/generate-store", "/generate"], (req, res, next) =>
+  aiStoreController.generateStore(req, res, next)
+);
+
+// Store conversational modification endpoints (supports both /edit-store and /modify)
+router.post(["/edit-store", "/modify"], (req, res, next) =>
+  aiStoreController.modifyStore(req, res, next)
+);
+
+// Save draft or publish store live to database
+router.post("/save", (req, res, next) =>
+  aiStoreController.saveOrPublish(req, res, next)
+);
+
+// AI Conversation history for stores
+router.get("/conversations", (req, res, next) =>
+  aiStoreController.getConversations(req, res, next)
+);
+
+// AI Usage and rate limiting metrics
+router.get("/usage", (req, res, next) =>
+  aiStoreController.getUsage(req, res, next)
+);
 
 export default router;

@@ -60,8 +60,8 @@ export function createApp(): Express {
   app.use(express.json({ limit: "10mb" }));
   app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-  // Root welcome & API info endpoint
-  app.get("/", (req, res) => {
+  // Root welcome & API info endpoint (supports both "/" and "/api/v1")
+  app.get(["/", "/api/v1"], (req, res) => {
     res.json({
       success: true,
       message: "DropPilot Multi-Tenant REST API Server is operational",

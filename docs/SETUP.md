@@ -43,8 +43,7 @@ Copy `.env.example` to `.env.local`:
 ```bash
 cp client/.env.example client/.env.local
 ```
-Ensure `NEXT_PUBLIC_API_URL` points to the Express API (default: `https://drop-1-g1wz.onrender.com/api/v1`).
-
+Ensure `NEXT_PUBLIC_API_URL` points to the Express API (default: `http:///drop-1-g1wz.onrender.com/api/v1`).
 ---
 
 ## 3. Database Initialization & Seeding

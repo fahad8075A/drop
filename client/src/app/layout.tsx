@@ -17,8 +17,33 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "DropPilot - Premium Multi-Tenant Dropshipping Platform",
-  description: "Enterprise multi-store management, supplier automation, and independent dropshipping storefront builder.",
+  title: "DropPilot — Launch Your Dropshipping Business. Without the Complexity.",
+  description:
+    "DropPilot is an all-in-one AI-powered dropshipping SaaS platform. Create storefronts from AI prompts, manage multiple stores, automate supplier fulfillment, and scale your business without coding.",
+  keywords: [
+    "dropshipping",
+    "ecommerce website builder",
+    "AI store builder",
+    "multi-store management",
+    "automated supplier fulfillment",
+    "dropshipping SaaS",
+    "DropPilot",
+  ],
+  authors: [{ name: "DropPilot Team" }],
+  openGraph: {
+    title: "DropPilot — Launch Your Dropshipping Business. Without the Complexity.",
+    description:
+      "Build your online store, discover products, automate operations, and grow your ecommerce business — all from one intelligent platform.",
+    url: "https://droppilot.com",
+    siteName: "DropPilot",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "DropPilot — Autonomous Dropshipping SaaS",
+    description:
+      "Build your online store, discover products, automate operations, and grow your ecommerce business — all from one intelligent platform.",
+  },
 };
 
 export default function RootLayout({

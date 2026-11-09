@@ -120,6 +120,12 @@ export function StoreRenderer({
   const reviewsSection = sections.find(
     (s: any) => s.type === "reviews" && s.enabled !== false
   );
+  const aboutSection = sections.find(
+    (s: any) => s.type === "about" && s.enabled !== false
+  );
+  const contactSection = sections.find(
+    (s: any) => s.type === "contact" && s.enabled !== false
+  );
   const newsletterSection = sections.find(
     (s: any) => s.type === "newsletter" && s.enabled !== false
   );
@@ -507,6 +513,91 @@ export function StoreRenderer({
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ABOUT SECTION */}
+        {aboutSection && (
+          <section className="py-12 sm:py-20 px-4 sm:px-6 border-b border-slate-200">
+            <div className="max-w-4xl mx-auto space-y-6 text-center">
+              <span
+                style={{ color: theme.accentColor || "#4f46e5" }}
+                className="inline-block text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full bg-slate-100 border border-slate-200"
+              >
+                OUR HERITAGE
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                {aboutSection.data?.title || `About ${brand.name}`}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
+                {aboutSection.data?.content || brand.description}
+              </p>
+              {Array.isArray(aboutSection.data?.highlights) && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-left">
+                  {aboutSection.data.highlights.map((h: string, i: number) => (
+                    <div
+                      key={i}
+                      className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-3"
+                    >
+                      <CheckCircle2
+                        style={{ color: theme.accentColor || "#4f46e5" }}
+                        className="w-5 h-5 shrink-0"
+                      />
+                      <span className="text-xs font-bold text-slate-800">{h}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* CONTACT SECTION */}
+        {contactSection && (
+          <section className="py-12 sm:py-20 px-4 sm:px-6 bg-slate-50/50 border-b border-slate-200">
+            <div className="max-w-4xl mx-auto text-center space-y-6">
+              <span
+                style={{ color: theme.accentColor || "#4f46e5" }}
+                className="inline-block text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full bg-white border border-slate-200"
+              >
+                CONCIERGE & SUPPORT
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                {contactSection.data?.title || "Customer Support"}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+                {contactSection.data?.email && (
+                  <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Email Concierge
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 break-all">
+                      {contactSection.data.email}
+                    </div>
+                  </div>
+                )}
+                {contactSection.data?.supportHours && (
+                  <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Hours of Operation
+                    </div>
+                    <div className="text-xs font-bold text-slate-900">
+                      {contactSection.data.supportHours}
+                    </div>
+                  </div>
+                )}
+                {contactSection.data?.address && (
+                  <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Fulfillment Hub
+                    </div>
+                    <div className="text-xs font-bold text-slate-900">
+                      {contactSection.data.address}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </section>
