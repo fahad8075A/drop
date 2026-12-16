@@ -60,7 +60,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: "My Stores", href: "/dashboard", icon: Store },
     { name: "Products & Inventory", href: "/dashboard/products", icon: Package },
     { name: "Orders & Routing", href: "/dashboard/orders", icon: ShoppingCart },
-    { name: "AI Store Builder", href: "/dashboard/design", icon: Sparkles, badge: "AI" },
+    { name: "AI Store Builder", href: "/dashboard/ai-store-builder", icon: Sparkles, badge: "AI" },
     { name: "Suppliers & Feeds", href: "/dashboard/suppliers", icon: Truck },
     { name: "Billing & Plans", href: "/dashboard/billing", icon: CreditCard },
     { name: "Settings", href: "/dashboard/settings", icon: Settings },

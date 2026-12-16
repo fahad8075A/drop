@@ -18,6 +18,8 @@ export function getOpenAIClient(): OpenAI | null {
   if (!openaiInstance) {
     openaiInstance = new OpenAI({
       apiKey: apiKey.trim(),
+      timeout: 20000,
+      maxRetries: 1,
     });
   }
 

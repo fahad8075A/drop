@@ -38,6 +38,8 @@ coverage/
 playwright-report/
 test-results/
 *.tsbuildinfo
+.tmp/
+tmp/
 
 # Editor directories
 .vscode/

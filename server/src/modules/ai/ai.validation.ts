@@ -51,3 +51,10 @@ export const saveGeneratedStoreSchema = z.object({
     .optional(),
   publishNow: z.boolean().default(false),
 });
+
+export const addConversationMessageSchema = z.object({
+  storeId: z.string().min(1, "storeId is required"),
+  role: z.enum(["user", "assistant", "system"]),
+  content: z.string().min(1, "Message content is required"),
+  rawJson: z.any().optional(),
+});

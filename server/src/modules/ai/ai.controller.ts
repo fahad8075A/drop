@@ -4,6 +4,7 @@ import {
   generateStoreSchema,
   modifyStoreSchema,
   saveGeneratedStoreSchema,
+  addConversationMessageSchema,
 } from "./ai.validation.js";
 import { sendSuccess } from "../../utils/response.js";
 
@@ -77,10 +78,23 @@ export class AiStoreController {
   async getConversations(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = req.user!.userId;
-      const storeId = req.query.storeId as string | undefined;
+      const storeId = (req.params.storeId || req.query.storeId) as string | undefined;
 
       const conversations = await aiStoreService.getUserConversations(userId, storeId);
       sendSuccess(res, conversations, "AI conversations retrieved successfully.", 200);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async addConversationMessage(req: Request, res: Response, next: NextFunction) {
+    try {
+      const validated = addConversationMessageSchema.parse(req.body);
+      const userId = req.user!.userId;
+
+      await aiStoreService.verifyStoreOwnership(userId, validated.storeId);
+      const message = await aiStoreService.addStoreMessage(userId, validated);
+      sendSuccess(res, message, "AI conversation message recorded successfully.", 201);
     } catch (err) {
       next(err);
     }

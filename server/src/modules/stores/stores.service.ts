@@ -1,4 +1,5 @@
 import { memoryDb } from "../../services/db.js";
+import { AppError } from "../../utils/response.js";
 import crypto from "crypto";
 
 export class StoresService {
@@ -178,23 +179,207 @@ export class StoresService {
   async publishStore(storeId: string) {
     const store = memoryDb.stores.find((s) => s.id === storeId);
     if (!store) {
-      throw new Error("Store not found.");
+      throw new AppError("Store not found.", 404, "STORE_NOT_FOUND");
     }
     store.status = "PUBLISHED";
     store.updatedAt = new Date().toISOString();
 
-    // Copy draft theme to published
+    // Copy draft theme (or active AI configuration) to published
     const draftConfig = memoryDb.themeConfigs.find((tc) => tc.storeId === storeId && !tc.isPublished);
-    if (draftConfig) {
+    const aiConfig = memoryDb.storeAIConfigurations.find((c) => c.storeId === storeId);
+    const sourceConfig = draftConfig?.config || aiConfig?.configuration;
+
+    if (sourceConfig) {
       let publishedConfig = memoryDb.themeConfigs.find((tc) => tc.storeId === storeId && tc.isPublished);
       if (publishedConfig) {
-        publishedConfig.config = JSON.parse(JSON.stringify(draftConfig.config));
+        publishedConfig.config = JSON.parse(JSON.stringify(sourceConfig));
         publishedConfig.version += 1;
         publishedConfig.updatedAt = new Date().toISOString();
+      } else {
+        memoryDb.themeConfigs.push({
+          id: `thm_${crypto.randomUUID().slice(0, 8)}`,
+          storeId,
+          templateId: store.templateId || "tmpl_minimal",
+          version: 1,
+          isPublished: true,
+          config: JSON.parse(JSON.stringify(sourceConfig)),
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
       }
     }
 
+    // Mark active store version as published if any
+    const versions = memoryDb.storeVersions.filter((v) => v.storeId === storeId);
+    if (versions.length > 0) {
+      const latest = versions.reduce((max, v) => (v.versionNumber > max.versionNumber ? v : max), versions[0]);
+      latest.isPublished = true;
+    }
+
     return store;
+  }
+
+  async getStoreConfiguration(storeId: string) {
+    const store = memoryDb.stores.find((s) => s.id === storeId);
+    if (!store) {
+      throw new Error("Store not found.");
+    }
+
+    const draftConfig = memoryDb.themeConfigs.find((tc) => tc.storeId === storeId && !tc.isPublished);
+    const publishedConfig = memoryDb.themeConfigs.find((tc) => tc.storeId === storeId && tc.isPublished);
+    const activeConfig = draftConfig?.config || publishedConfig?.config || null;
+
+    const versions = memoryDb.storeVersions.filter((v) => v.storeId === storeId);
+    const latestVersion = versions.length > 0
+      ? versions.reduce((max, v) => (v.versionNumber > max.versionNumber ? v : max), versions[0])
+      : null;
+
+    return {
+      storeId: store.id,
+      storeName: store.name,
+      slug: store.slug,
+      status: store.status,
+      config: activeConfig,
+      currentVersion: latestVersion?.versionNumber || 1,
+      isPublished: store.status === "PUBLISHED",
+      versionsCount: versions.length,
+      updatedAt: store.updatedAt,
+    };
+  }
+
+  async updateStoreConfiguration(storeId: string, data: { config: any; prompt?: string; name?: string }) {
+    const store = memoryDb.stores.find((s) => s.id === storeId);
+    if (!store) {
+      throw new Error("Store not found.");
+    }
+
+    // 1. Update draft theme config
+    let draftConfig = memoryDb.themeConfigs.find((tc) => tc.storeId === storeId && !tc.isPublished);
+    if (!draftConfig) {
+      draftConfig = {
+        id: `thm_${crypto.randomUUID().slice(0, 8)}`,
+        storeId,
+        templateId: store.templateId || "tmpl_minimal",
+        version: 1,
+        isPublished: false,
+        config: data.config,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      memoryDb.themeConfigs.push(draftConfig);
+    } else {
+      draftConfig.config = data.config;
+      draftConfig.updatedAt = new Date().toISOString();
+    }
+
+    // 2. Track new store version snapshot
+    const existingVersions = memoryDb.storeVersions.filter((v) => v.storeId === storeId);
+    const nextVersionNumber = existingVersions.length > 0
+      ? Math.max(...existingVersions.map((v) => v.versionNumber)) + 1
+      : 1;
+
+    const newVersion = {
+      id: `ver_${crypto.randomUUID().slice(0, 8)}`,
+      storeId,
+      versionNumber: nextVersionNumber,
+      name: data.name || (data.prompt ? `v${nextVersionNumber} - ${data.prompt.slice(0, 40)}` : `Version ${nextVersionNumber}`),
+      snapshot: JSON.parse(JSON.stringify(data.config)),
+      prompt: data.prompt || null,
+      isPublished: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    memoryDb.storeVersions.push(newVersion);
+    store.updatedAt = new Date().toISOString();
+
+    return {
+      storeId,
+      version: nextVersionNumber,
+      versionName: newVersion.name,
+      config: data.config,
+      updatedAt: store.updatedAt,
+    };
+  }
+
+  async getStoreVersions(storeId: string) {
+    const store = memoryDb.stores.find((s) => s.id === storeId);
+    if (!store) {
+      throw new Error("Store not found.");
+    }
+
+    const versions = memoryDb.storeVersions
+      .filter((v) => v.storeId === storeId)
+      .sort((a, b) => b.versionNumber - a.versionNumber);
+
+    return versions.map((v) => ({
+      id: v.id,
+      versionNumber: v.versionNumber,
+      name: v.name,
+      prompt: v.prompt,
+      isPublished: v.isPublished,
+      createdAt: v.createdAt,
+    }));
+  }
+
+  async rollbackVersion(storeId: string, versionNumber: number) {
+    const store = memoryDb.stores.find((s) => s.id === storeId);
+    if (!store) {
+      throw new Error("Store not found.");
+    }
+
+    const targetVersion = memoryDb.storeVersions.find(
+      (v) => v.storeId === storeId && v.versionNumber === versionNumber
+    );
+
+    if (!targetVersion) {
+      throw new Error(`Store version ${versionNumber} does not exist.`);
+    }
+
+    // Restore draft configuration from snapshot
+    let draftConfig = memoryDb.themeConfigs.find((tc) => tc.storeId === storeId && !tc.isPublished);
+    if (!draftConfig) {
+      draftConfig = {
+        id: `thm_${crypto.randomUUID().slice(0, 8)}`,
+        storeId,
+        templateId: store.templateId || "tmpl_minimal",
+        version: versionNumber,
+        isPublished: false,
+        config: JSON.parse(JSON.stringify(targetVersion.snapshot)),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      memoryDb.themeConfigs.push(draftConfig);
+    } else {
+      draftConfig.config = JSON.parse(JSON.stringify(targetVersion.snapshot));
+      draftConfig.updatedAt = new Date().toISOString();
+    }
+
+    // Create a new version indicating rollback
+    const existingVersions = memoryDb.storeVersions.filter((v) => v.storeId === storeId);
+    const nextVersionNumber = Math.max(...existingVersions.map((v) => v.versionNumber)) + 1;
+
+    const rollbackVersionRecord = {
+      id: `ver_${crypto.randomUUID().slice(0, 8)}`,
+      storeId,
+      versionNumber: nextVersionNumber,
+      name: `v${nextVersionNumber} - Rolled back to v${versionNumber}`,
+      snapshot: JSON.parse(JSON.stringify(targetVersion.snapshot)),
+      prompt: `Rolled back to version ${versionNumber} (${targetVersion.name})`,
+      isPublished: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    memoryDb.storeVersions.push(rollbackVersionRecord);
+    store.updatedAt = new Date().toISOString();
+
+    return {
+      storeId,
+      activeVersion: nextVersionNumber,
+      restoredFromVersion: versionNumber,
+      versionName: rollbackVersionRecord.name,
+      config: draftConfig.config,
+      updatedAt: store.updatedAt,
+    };
   }
 }
 

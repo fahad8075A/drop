@@ -8,7 +8,7 @@ export class AuthService {
   async register(data: { email: string; password: string; name: string }) {
     const existing = memoryDb.users.find((u) => u.email.toLowerCase() === data.email.toLowerCase());
     if (existing) {
-      throw new Error("An account with this email address already exists.");
+      throw new AppError("An account with this email address already exists.", 409, "EMAIL_EXISTS");
     }
 
     const passwordHash = await hashPassword(data.password);

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { aiStoreService } from "../ai.service.js";
+import { storesService } from "../../stores/stores.service.js";
 import { getOpenAIClient, getOpenAIModel } from "../openai.client.js";
 import { memoryDb } from "../../../services/db.js";
 
@@ -120,6 +121,92 @@ describe("OpenAI API Configuration & AI Store Engine", () => {
     expect(published.isPublished).toBe(true);
     expect(published.store.status).toBe("PUBLISHED");
     expect(published.publicUrl).toContain("/store/");
+  });
+
+  it("should generate a traditional Kerala pickle ecommerce store with dark green and cream theme from customer prompt", async () => {
+    const prompt =
+      "Build a premium Kerala pickle ecommerce website with a traditional Kerala theme, dark green and cream colors, modern typography, attractive product cards, shopping cart, testimonials, product categories and responsive design.";
+
+    const result = await aiStoreService.generateStoreFromPrompt({
+      prompt,
+      userId: "usr_alex_1",
+    });
+
+    expect(result.brand).toBeDefined();
+    expect(result.brand.name).toBeDefined();
+
+    // Verify Kerala traditional palette
+    expect(result.theme.primaryColor.toUpperCase()).toBe("#14532D"); // Dark forest green
+    expect(result.theme.accentColor.toUpperCase()).toBe("#D97706"); // Warm golden amber
+    expect(result.theme.backgroundColor.toUpperCase()).toBe("#FFFDF7"); // Warm cream
+    expect(result.theme.headingFont).toContain("Playfair Display");
+
+    // Verify sections presence
+    const sectionTypes = result.sections.map((s) => s.type);
+    expect(sectionTypes).toContain("hero");
+    expect(sectionTypes).toContain("categories");
+    expect(sectionTypes).toContain("products");
+    expect(sectionTypes).toContain("reviews");
+    expect(sectionTypes).toContain("about");
+
+    // Verify authentic Kerala pickle sample items
+    expect(result.sampleProducts.length).toBeGreaterThanOrEqual(4);
+    const itemTitles = result.sampleProducts.map((p) => p.title.toLowerCase());
+    const hasMango = itemTitles.some((t) => t.includes("mango") || t.includes("kannimanga"));
+    expect(hasMango).toBe(true);
+  }, 20000);
+
+  it("should track versions and allow instant rollback to a previous snapshot", async () => {
+    const store = memoryDb.stores[0];
+    expect(store).toBeDefined();
+
+    // Save version 1
+    const v1Config = { brand: { name: "Pickle Express v1" }, theme: { primaryColor: "#14532D" } };
+    const res1 = await storesService.updateStoreConfiguration(store.id, {
+      config: v1Config,
+      name: "Version 1 - Initial",
+      prompt: "Initial pickle store setup",
+    });
+
+    // Save version 2
+    const v2Config = { brand: { name: "Pickle Express v2" }, theme: { primaryColor: "#000000" } };
+    const res2 = await storesService.updateStoreConfiguration(store.id, {
+      config: v2Config,
+      name: "Version 2 - Black Theme",
+      prompt: "Changed to black theme",
+    });
+
+    expect(res2.version).toBeGreaterThan(res1.version);
+
+    // Verify versions list
+    const versionList = await storesService.getStoreVersions(store.id);
+    expect(versionList.length).toBeGreaterThanOrEqual(2);
+
+    // Rollback to version 1
+    const rollbackRes = await storesService.rollbackVersion(store.id, res1.version);
+    expect(rollbackRes.restoredFromVersion).toBe(res1.version);
+    expect(rollbackRes.config.theme.primaryColor).toBe("#14532D");
+
+    // Active configuration reflects rolled back snapshot
+    const activeCfg = await storesService.getStoreConfiguration(store.id);
+    expect(activeCfg.config.theme.primaryColor).toBe("#14532D");
+  });
+
+  it("should record and retrieve conversation messages scoped to store", async () => {
+    const store = memoryDb.stores[0];
+
+    const message = await aiStoreService.addStoreMessage("usr_alex_1", {
+      storeId: store.id,
+      role: "user",
+      content: "Make the product cards border rounded-2xl",
+    });
+
+    expect(message.id).toBeDefined();
+    expect(message.content).toBe("Make the product cards border rounded-2xl");
+
+    const conv = (await aiStoreService.getUserConversations("usr_alex_1", store.id)) as any;
+    expect(conv.messages).toBeDefined();
+    expect(conv.messages.some((m: any) => m.content === "Make the product cards border rounded-2xl")).toBe(true);
   });
 });
 

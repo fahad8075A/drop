@@ -25,3 +25,9 @@ export const addDomainSchema = z.object({
     .min(4)
     .regex(/^([a-z0-9-]+\.)+[a-z]{2,}$/i, "Invalid domain format"),
 });
+
+export const updateStoreConfigSchema = z.object({
+  config: z.record(z.any()),
+  prompt: z.string().optional(),
+  name: z.string().optional(),
+});

@@ -27,6 +27,14 @@ export class MemoryDatabase {
   notifications: any[] = [];
   aiUsage: any[] = [];
   aiConversations: any[] = [];
+  aiMessages: any[] = [];
+  storeThemes: any[] = [];
+  storePages: any[] = [];
+  storeSections: any[] = [];
+  storeVersions: any[] = [];
+  storeAIConfigurations: any[] = [];
+  storeAIConversations: any[] = [];
+  storeAIRevisions: any[] = [];
 
   constructor() {
     this.seedDefaults();

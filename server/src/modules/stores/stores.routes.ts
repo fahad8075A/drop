@@ -18,6 +18,23 @@ router.put("/:storeId", requireAuth, requireStoreMembership(["OWNER", "ADMIN"]),
   storesController.update(req, res, next)
 );
 
+// Store configuration & live preview routes
+router.get("/:storeId/configuration", requireAuth, requireStoreMembership(["OWNER", "ADMIN", "EDITOR", "FULFILLMENT"]), (req, res, next) =>
+  storesController.getConfiguration(req, res, next)
+);
+
+router.put("/:storeId/configuration", requireAuth, requireStoreMembership(["OWNER", "ADMIN", "EDITOR"]), (req, res, next) =>
+  storesController.updateConfiguration(req, res, next)
+);
+
+router.get("/:storeId/versions", requireAuth, requireStoreMembership(["OWNER", "ADMIN", "EDITOR"]), (req, res, next) =>
+  storesController.getVersions(req, res, next)
+);
+
+router.post("/:storeId/rollback/:version", requireAuth, requireStoreMembership(["OWNER", "ADMIN"]), (req, res, next) =>
+  storesController.rollback(req, res, next)
+);
+
 router.post("/:storeId/publish", requireAuth, requireStoreMembership(["OWNER", "ADMIN"]), (req, res, next) =>
   storesController.publish(req, res, next)
 );

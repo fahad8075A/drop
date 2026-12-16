@@ -12,8 +12,8 @@ router.post(["/generate-store", "/generate"], (req, res, next) =>
   aiStoreController.generateStore(req, res, next)
 );
 
-// Store conversational modification endpoints (supports both /edit-store and /modify)
-router.post(["/edit-store", "/modify"], (req, res, next) =>
+// Store conversational modification endpoints (supports /customize-store, /edit-store and /modify)
+router.post(["/customize-store", "/edit-store", "/modify"], (req, res, next) =>
   aiStoreController.modifyStore(req, res, next)
 );
 
@@ -22,9 +22,14 @@ router.post("/save", (req, res, next) =>
   aiStoreController.saveOrPublish(req, res, next)
 );
 
-// AI Conversation history for stores
-router.get("/conversations", (req, res, next) =>
+// AI Conversation history for stores (supports both /conversations and /conversations/:storeId)
+router.get(["/conversations/:storeId", "/conversations"], (req, res, next) =>
   aiStoreController.getConversations(req, res, next)
+);
+
+// Add AI conversation message
+router.post("/conversations", (req, res, next) =>
+  aiStoreController.addConversationMessage(req, res, next)
 );
 
 // AI Usage and rate limiting metrics

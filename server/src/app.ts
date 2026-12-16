@@ -16,6 +16,7 @@ import suppliersRoutes from "./modules/suppliers/suppliers.routes.js";
 import subscriptionsRoutes from "./modules/subscriptions/subscriptions.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import aiRoutes from "./modules/ai/ai.routes.js";
+import aiStoreRoutes from "./modules/ai-store/ai-store.routes.js";
 
 export function createApp(): Express {
   const app = express();
@@ -77,6 +78,8 @@ export function createApp(): Express {
         suppliers: "/api/v1/suppliers",
         subscriptions: "/api/v1/subscriptions",
         admin: "/api/v1/admin",
+        ai: "/api/v1/ai",
+        aiStore: "/api/v1/ai-store",
       },
       frontendUrl: config.CLIENT_ORIGIN || "http://localhost:3000",
     });
@@ -110,6 +113,7 @@ export function createApp(): Express {
   app.use("/api/v1/subscriptions", subscriptionsRoutes);
   app.use("/api/v1/admin", adminRoutes);
   app.use("/api/v1/ai", aiRoutes);
+  app.use("/api/v1/ai-store", aiStoreRoutes);
 
   // 404 Handler
   app.use((req, res) => {

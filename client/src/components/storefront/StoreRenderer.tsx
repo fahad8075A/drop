@@ -16,7 +16,12 @@ import {
   ExternalLink,
   Tag,
   Mail,
-  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
+  HelpCircle,
+  Sparkles,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
@@ -24,6 +29,8 @@ export interface StoreRendererProps {
   config: any;
   liveProducts?: any[];
   isInteractive?: boolean;
+  selectedSectionId?: string | null;
+  onSelectSection?: (sectionId: string) => void;
   onAddToCart?: (product: any) => void;
   onCheckoutSubmit?: (orderData: any) => Promise<any>;
 }
@@ -32,6 +39,8 @@ export function StoreRenderer({
   config,
   liveProducts,
   isInteractive = true,
+  selectedSectionId,
+  onSelectSection,
   onAddToCart,
   onCheckoutSubmit,
 }: StoreRendererProps) {
@@ -43,6 +52,8 @@ export function StoreRenderer({
   const [newsletterSubmitted, setNewsletterSubmitted] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [orderConfirmed, setOrderConfirmed] = useState<any | null>(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [carouselIndex, setCarouselIndex] = useState(0);
 
   if (!config) {
     return (
@@ -74,7 +85,7 @@ export function StoreRenderer({
   } = config;
 
   // Use live products from database if available, otherwise sample products
-  const allProducts = (liveProducts && liveProducts.length > 0) ? liveProducts : sampleProducts;
+  const allProducts = liveProducts && liveProducts.length > 0 ? liveProducts : sampleProducts;
   const filteredProducts = allProducts.filter((p: any) =>
     p.title?.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -106,29 +117,32 @@ export function StoreRenderer({
   const cartTotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Section finders
-  const heroSection = sections.find((s: any) => s.type === "hero" && s.enabled !== false);
-  const categoriesSection = sections.find(
-    (s: any) => s.type === "categories" && s.enabled !== false
-  );
-  const productsSection = sections.find(
-    (s: any) => s.type === "products" && s.enabled !== false
-  );
-  const promoSection = sections.find(
-    (s: any) => s.type === "promo_banner" && s.enabled !== false
-  );
-  const reviewsSection = sections.find(
-    (s: any) => s.type === "reviews" && s.enabled !== false
-  );
-  const aboutSection = sections.find(
-    (s: any) => s.type === "about" && s.enabled !== false
-  );
-  const contactSection = sections.find(
-    (s: any) => s.type === "contact" && s.enabled !== false
-  );
-  const newsletterSection = sections.find(
-    (s: any) => s.type === "newsletter" && s.enabled !== false
-  );
+  // Wrapper for selectable section
+  const renderSectionWrapper = (sec: any, children: React.ReactNode) => {
+    const isSelected = selectedSectionId === sec.id;
+    return (
+      <div
+        key={sec.id}
+        onClick={(e) => {
+          if (onSelectSection) {
+            e.stopPropagation();
+            onSelectSection(sec.id);
+          }
+        }}
+        className={`relative transition-all duration-200 group ${
+          onSelectSection ? "cursor-pointer" : ""
+        } ${isSelected ? "ring-2 ring-emerald-600 ring-offset-2 z-10" : "hover:outline-dashed hover:outline-1 hover:outline-emerald-400"}`}
+      >
+        {isSelected && (
+          <div className="absolute top-2 left-2 z-20 bg-emerald-700 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md shadow-md flex items-center gap-1">
+            <Sparkles className="w-3 h-3" />
+            <span>Editing: {sec.type.replace("_", " ")}</span>
+          </div>
+        )}
+        {children}
+      </div>
+    );
+  };
 
   return (
     <div
@@ -136,9 +150,14 @@ export function StoreRenderer({
       style={{
         backgroundColor: theme.backgroundColor || "#ffffff",
         color: theme.textColor || "#0f172a",
-        fontFamily: theme.bodyFont ? `var(--font-${theme.bodyFont.toLowerCase().replace(/\s+/g, "-")}), sans-serif` : "inherit",
+        fontFamily: theme.bodyFont ? `${theme.bodyFont}, sans-serif` : "inherit",
       }}
     >
+      {/* Import Web Fonts */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,600&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+      `}</style>
+
       <div>
         {/* Top Announcement Bar */}
         {header.showAnnouncement && (
@@ -151,12 +170,19 @@ export function StoreRenderer({
         )}
 
         {/* Storefront Header */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3 sm:py-4 shadow-2xs">
+        <header
+          className={`sticky top-0 z-30 transition-all border-b border-slate-200/80 px-4 sm:px-6 py-3 sm:py-4 ${
+            header.transparent ? "bg-white/80 backdrop-blur-md" : "bg-white shadow-2xs"
+          }`}
+        >
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
             {/* Logo */}
             <div className="flex items-center gap-2 sm:gap-3">
               <span
-                style={{ color: theme.primaryColor || "#0f172a" }}
+                style={{
+                  color: theme.primaryColor || "#0f172a",
+                  fontFamily: theme.headingFont || "inherit",
+                }}
                 className="text-lg sm:text-2xl font-black tracking-tight"
               >
                 {header.logoText || brand.name}
@@ -172,7 +198,7 @@ export function StoreRenderer({
                 <a
                   key={idx}
                   href={link.href}
-                  className="hover:text-indigo-600 transition-colors"
+                  className="hover:text-emerald-700 transition-colors"
                 >
                   {link.label}
                 </a>
@@ -188,24 +214,24 @@ export function StoreRenderer({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search catalog..."
-                  className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs outline-none focus:border-indigo-600 focus:bg-white transition-all"
+                  className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-100/90 border border-slate-200 text-xs text-slate-900 outline-none focus:bg-white focus:border-emerald-600 transition-all"
                 />
               </div>
 
-              {/* Cart Button */}
+              {/* Cart Trigger */}
               <button
                 type="button"
                 onClick={() => setIsCartOpen(true)}
-                className="relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 transition-colors shadow-2xs"
+                className="relative p-2 sm:px-3.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs font-bold text-slate-800 flex items-center gap-2 transition-all cursor-pointer"
               >
                 <ShoppingBag
-                  style={{ color: theme.accentColor || "#4f46e5" }}
+                  style={{ color: theme.accentColor || "#d97706" }}
                   className="w-4 h-4"
                 />
                 <span className="hidden sm:inline">Cart</span>
                 {cartItemCount > 0 && (
                   <span
-                    style={{ backgroundColor: theme.accentColor || "#4f46e5" }}
+                    style={{ backgroundColor: theme.accentColor || "#d97706" }}
                     className="w-5 h-5 rounded-full text-white text-[10px] font-black flex items-center justify-center"
                   >
                     {cartItemCount}
@@ -216,812 +242,836 @@ export function StoreRenderer({
           </div>
         </header>
 
-        {/* HERO SECTION */}
-        {heroSection && (
-          <section className="relative py-10 sm:py-20 px-4 sm:px-6 border-b border-slate-200 overflow-hidden">
-            <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-6 space-y-5">
-                {heroSection.data?.badgeText && (
-                  <span
-                    style={{ color: theme.accentColor || "#4f46e5" }}
-                    className="inline-block text-xs font-black tracking-wider uppercase px-3 py-1 rounded-full bg-slate-100 border border-slate-200"
-                  >
-                    {heroSection.data.badgeText}
-                  </span>
-                )}
-                <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.08]">
-                  {heroSection.data?.headline || "Curated Products for Modern Living"}
-                </h1>
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
-                  {heroSection.data?.subheadline ||
-                    "Discover premium quality craftsmanship with worldwide insured delivery."}
-                </p>
-                <div className="pt-2 flex flex-wrap items-center gap-3">
-                  <a
-                    href={heroSection.data?.buttonLink || "#products"}
-                    style={{ backgroundColor: theme.accentColor || "#4f46e5" }}
-                    className="px-7 py-3.5 rounded-xl text-white font-bold text-xs shadow-md shadow-indigo-600/20 hover:opacity-95 transition-all inline-flex items-center gap-2"
-                  >
-                    <span>{heroSection.data?.buttonText || "Shop Collection"}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </a>
-                  {heroSection.data?.secondaryButtonText && (
-                    <a
-                      href={heroSection.data?.secondaryButtonLink || "#categories"}
-                      className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 font-bold text-xs text-slate-700 transition-colors shadow-2xs"
-                    >
-                      {heroSection.data.secondaryButtonText}
-                    </a>
-                  )}
-                </div>
-              </div>
+        {/* DYNAMIC SECTIONS IN CONFIG ORDER */}
+        {sections
+          .filter((sec: any) => sec.enabled !== false)
+          .map((sec: any) => {
+            switch (sec.type) {
+              case "hero": {
+                const layout = sec.data?.layout || "split";
 
-              <div className="lg:col-span-6">
-                <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 shadow-xl aspect-4/3 sm:aspect-16/10 bg-slate-100">
-                  <img
-                    src={
-                      heroSection.data?.backgroundImage ||
-                      "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1600&q=80"
-                    }
-                    alt={brand.name}
-                    className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
-                  />
-                  <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-slate-200 text-xs font-bold text-slate-800 shadow-sm flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      <span>100% Quality Inspected</span>
-                    </span>
-                    <span className="text-slate-500 font-medium">Free 30-Day Returns</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* CATEGORIES SECTION */}
-        {categoriesSection && categoriesSection.data?.items?.length > 0 && (
-          <section id="categories" className="py-10 sm:py-16 px-4 sm:px-6 border-b border-slate-200 bg-slate-50/60">
-            <div className="max-w-7xl mx-auto space-y-8">
-              <div className="text-center max-w-xl mx-auto">
-                <h3 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                  {categoriesSection.data?.title || "Explore Categories"}
-                </h3>
-                {categoriesSection.data?.subtitle && (
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    {categoriesSection.data.subtitle}
-                  </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                {categoriesSection.data.items.map((cat: any) => (
-                  <a
-                    key={cat.id}
-                    href="#products"
-                    className="group relative rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-2xs hover:shadow-md transition-all h-52 sm:h-64 flex flex-col justify-end p-4 sm:p-5"
-                  >
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                    <div className="relative text-white z-10">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-                        {cat.itemCount || "Featured"}
-                      </p>
-                      <h4 className="text-lg sm:text-xl font-black text-white">{cat.name}</h4>
-                    </div>
-                  </a>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* PRODUCTS CATALOG GRID */}
-        {productsSection && (
-          <section id="products" className="py-10 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8 pb-4 border-b border-slate-200">
-              <div>
-                <h3 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                  {productsSection.data?.title || "Featured Products"}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {productsSection.data?.subtitle ||
-                    "Direct-from-supplier inventory with real-time stock sync."}
-                </p>
-              </div>
-
-              <div className="text-xs font-semibold text-slate-500">
-                Showing <strong className="text-slate-900">{filteredProducts.length}</strong> items
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-              {filteredProducts.map((p: any) => {
-                const discount =
-                  p.compareAtPrice && p.compareAtPrice > p.price
-                    ? Math.round(((p.compareAtPrice - p.price) / p.compareAtPrice) * 100)
-                    : null;
-
-                return (
-                  <div
-                    key={p.id}
-                    style={{ backgroundColor: theme.cardBackgroundColor || "#ffffff" }}
-                    className="rounded-2xl p-4 border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-indigo-200 transition-all flex flex-col justify-between group"
-                  >
-                    <div>
-                      {/* Product Image */}
-                      <div className="relative rounded-xl overflow-hidden bg-slate-100 aspect-square mb-4 border border-slate-100">
-                        <img
-                          src={
-                            p.images?.[0] ||
-                            "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&q=80"
-                          }
-                          alt={p.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
-                        {discount && (
-                          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-rose-600 text-white font-bold text-[10px] uppercase shadow-xs">
-                            Save {discount}%
+                // Variation 1: Centered Hero
+                if (layout === "centered") {
+                  return renderSectionWrapper(
+                    sec,
+                    <section className="relative py-16 sm:py-24 px-4 sm:px-6 text-center border-b border-slate-200 overflow-hidden bg-slate-50/50">
+                      <div className="max-w-4xl mx-auto space-y-6">
+                        {sec.data?.badgeText && (
+                          <span
+                            style={{ color: theme.accentColor || "#d97706" }}
+                            className="inline-block text-xs font-black tracking-wider uppercase px-3.5 py-1 rounded-full bg-white border border-slate-200 shadow-2xs"
+                          >
+                            {sec.data.badgeText}
                           </span>
                         )}
-                        {p.badge && (
-                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-slate-900/80 backdrop-blur-xs text-white font-bold text-[10px]">
-                            {p.badge}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSelectedProduct(p)}
-                          className="absolute bottom-2.5 right-2.5 p-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                          title="Quick View"
+                        <h1
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-4xl sm:text-6xl font-black text-slate-900 tracking-tight leading-[1.08]"
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                        {p.category || "General"}
-                      </span>
-                      <h4 className="font-bold text-slate-900 text-sm line-clamp-1 mb-1">
-                        {p.title}
-                      </h4>
-                      <p className="text-xs text-slate-500 line-clamp-2 mb-3 leading-relaxed">
-                        {p.description}
-                      </p>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <div>
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-base font-black text-slate-900">
-                            {formatCurrency(p.price, "USD")}
-                          </span>
-                          {p.compareAtPrice && (
-                            <span className="text-xs text-slate-400 line-through">
-                              {formatCurrency(p.compareAtPrice, "USD")}
-                            </span>
+                          {sec.data?.headline || "Curated Products for Modern Living"}
+                        </h1>
+                        <p className="text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
+                          {sec.data?.subheadline ||
+                            "Discover premium craftsmanship with worldwide insured delivery."}
+                        </p>
+                        <div className="pt-2 flex justify-center items-center gap-3 flex-wrap">
+                          <a
+                            href={sec.data?.buttonLink || "#products"}
+                            style={{ backgroundColor: theme.accentColor || "#d97706" }}
+                            className="px-8 py-3.5 rounded-xl text-white font-bold text-xs shadow-md hover:opacity-95 transition-all inline-flex items-center gap-2"
+                          >
+                            <span>{sec.data?.buttonText || "Shop Collection"}</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </a>
+                          {sec.data?.secondaryButtonText && (
+                            <a
+                              href={sec.data?.secondaryButtonLink || "#categories"}
+                              className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 font-bold text-xs text-slate-700 transition-colors"
+                            >
+                              {sec.data.secondaryButtonText}
+                            </a>
                           )}
                         </div>
-                        <span className="text-[10px] text-emerald-600 font-bold">
-                          In Stock · Ships 24h
-                        </span>
+                      </div>
+                    </section>
+                  );
+                }
+
+                // Variation 2: Full-Width Image Hero with Overlay Card
+                if (layout === "full_width") {
+                  return renderSectionWrapper(
+                    sec,
+                    <section className="relative min-h-[460px] sm:min-h-[540px] flex items-center justify-center p-6 sm:p-12 border-b border-slate-200 overflow-hidden">
+                      <img
+                        src={
+                          sec.data?.backgroundImage ||
+                          "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=1600&q=80"
+                        }
+                        alt={brand.name}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/50 backdrop-blur-[1px]" />
+                      <div className="relative z-10 max-w-2xl bg-white/95 backdrop-blur-md p-8 sm:p-10 rounded-3xl border border-white/40 shadow-2xl space-y-4 text-center sm:text-left">
+                        {sec.data?.badgeText && (
+                          <span
+                            style={{ color: theme.accentColor || "#d97706" }}
+                            className="inline-block text-xs font-black tracking-wider uppercase px-3 py-0.5 rounded-full bg-slate-100"
+                          >
+                            {sec.data.badgeText}
+                          </span>
+                        )}
+                        <h1
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight"
+                        >
+                          {sec.data?.headline || "Curated Products"}
+                        </h1>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                          {sec.data?.subheadline}
+                        </p>
+                        <div className="pt-2">
+                          <a
+                            href={sec.data?.buttonLink || "#products"}
+                            style={{ backgroundColor: theme.accentColor || "#d97706" }}
+                            className="px-7 py-3.5 rounded-xl text-white font-bold text-xs shadow-md inline-flex items-center gap-2"
+                          >
+                            <span>{sec.data?.buttonText || "Shop Collection"}</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </a>
+                        </div>
+                      </div>
+                    </section>
+                  );
+                }
+
+                // Variation 3 (Default): Split-Screen Hero
+                return renderSectionWrapper(
+                  sec,
+                  <section className="relative py-10 sm:py-20 px-4 sm:px-6 border-b border-slate-200 overflow-hidden">
+                    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                      <div className="lg:col-span-6 space-y-5">
+                        {sec.data?.badgeText && (
+                          <span
+                            style={{ color: theme.accentColor || "#d97706" }}
+                            className="inline-block text-xs font-black tracking-wider uppercase px-3 py-1 rounded-full bg-slate-100 border border-slate-200"
+                          >
+                            {sec.data.badgeText}
+                          </span>
+                        )}
+                        <h1
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-[1.08]"
+                        >
+                          {sec.data?.headline || "Curated Products for Modern Living"}
+                        </h1>
+                        <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+                          {sec.data?.subheadline ||
+                            "Discover premium quality craftsmanship with worldwide insured delivery."}
+                        </p>
+                        <div className="pt-2 flex flex-wrap items-center gap-3">
+                          <a
+                            href={sec.data?.buttonLink || "#products"}
+                            style={{ backgroundColor: theme.accentColor || "#d97706" }}
+                            className="px-7 py-3.5 rounded-xl text-white font-bold text-xs shadow-md hover:opacity-95 transition-all inline-flex items-center gap-2"
+                          >
+                            <span>{sec.data?.buttonText || "Shop Collection"}</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </a>
+                          {sec.data?.secondaryButtonText && (
+                            <a
+                              href={sec.data?.secondaryButtonLink || "#categories"}
+                              className="px-6 py-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 font-bold text-xs text-slate-700 transition-colors shadow-2xs"
+                            >
+                              {sec.data.secondaryButtonText}
+                            </a>
+                          )}
+                        </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleAdd(p)}
-                        style={{ backgroundColor: theme.accentColor || "#4f46e5" }}
-                        className="px-3.5 py-2 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-90 transition-opacity flex items-center gap-1.5"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add</span>
-                      </button>
+                      <div className="lg:col-span-6">
+                        <div className="relative rounded-3xl overflow-hidden border border-slate-200/90 shadow-xl aspect-4/3 sm:aspect-16/10 bg-slate-100">
+                          <img
+                            src={
+                              sec.data?.backgroundImage ||
+                              "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=1600&q=80"
+                            }
+                            alt={brand.name}
+                            className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
+                          />
+                          <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-slate-200 text-xs font-bold text-slate-800 shadow-sm flex items-center justify-between">
+                            <span className="flex items-center gap-1.5">
+                              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                              <span>100% Quality Inspected</span>
+                            </span>
+                            <span className="text-slate-500 font-medium">Free 30-Day Returns</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  </section>
                 );
-              })}
-            </div>
-          </section>
-        )}
+              }
 
-        {/* PROMOTIONAL CALLOUT BANNER */}
-        {promoSection && (
-          <section className="py-10 sm:py-16 px-4 sm:px-6 bg-slate-900 text-white border-y border-slate-800">
-            <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
-              <div className="lg:col-span-7 space-y-4">
-                <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-white/10 text-white inline-block">
-                  {promoSection.data?.tag || "Limited Time Offer"}
-                </span>
-                <h3 className="text-xl sm:text-4xl font-black text-white tracking-tight">
-                  {promoSection.data?.headline || "Special Promotional Savings"}
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-300 max-w-xl leading-relaxed">
-                  {promoSection.data?.description ||
-                    "Enter promo code at checkout for immediate cart savings."}
-                </p>
-                <div className="pt-2 flex flex-wrap items-center gap-3">
-                  <div className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 font-mono text-sm font-bold text-amber-300">
-                    CODE: {promoSection.data?.code || "WELCOME10"}
-                  </div>
-                  <a
-                    href={promoSection.data?.buttonLink || "#products"}
-                    style={{ backgroundColor: theme.accentColor || "#4f46e5" }}
-                    className="px-6 py-2.5 rounded-xl text-white font-bold text-xs hover:opacity-95 transition-all"
+              case "categories": {
+                return renderSectionWrapper(
+                  sec,
+                  <section
+                    id="categories"
+                    className="py-10 sm:py-16 px-4 sm:px-6 border-b border-slate-200 bg-slate-50/60"
                   >
-                    {promoSection.data?.buttonText || "Shop Now"}
-                  </a>
-                </div>
-              </div>
+                    <div className="max-w-7xl mx-auto space-y-8">
+                      <div className="text-center max-w-xl mx-auto">
+                        <h3
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight"
+                        >
+                          {sec.data?.title || "Explore Categories"}
+                        </h3>
+                        {sec.data?.subtitle && (
+                          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                            {sec.data.subtitle}
+                          </p>
+                        )}
+                      </div>
 
-              {promoSection.data?.image && (
-                <div className="lg:col-span-5">
-                  <div className="rounded-2xl overflow-hidden border border-white/10 shadow-xl max-h-72">
-                    <img
-                      src={promoSection.data.image}
-                      alt="Promotion"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {/* CUSTOMER REVIEWS */}
-        {reviewsSection && (
-          <section id="reviews" className="py-10 sm:py-16 px-4 sm:px-6 border-b border-slate-200 bg-white">
-            <div className="max-w-7xl mx-auto space-y-8">
-              <div className="text-center max-w-xl mx-auto">
-                <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest block mb-1">
-                  Community Proof
-                </span>
-                <h3 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                  {reviewsSection.data?.title || "Customer Reviews"}
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  {reviewsSection.data?.subtitle ||
-                    "Social proof module rendered from store configuration."}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                {(reviewsSection.data?.items || []).map((rev: any) => (
-                  <div
-                    key={rev.id}
-                    className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3"
-                  >
-                    <div className="flex items-center gap-1 text-amber-400">
-                      {[...Array(rev.rating || 5)].map((_, i) => (
-                        <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                      ))}
-                      <span className="text-[11px] font-bold text-slate-500 ml-2">
-                        Verified Purchase
-                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+                        {(sec.data?.items || []).map((cat: any) => (
+                          <a
+                            key={cat.id}
+                            href="#products"
+                            className="group relative rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-2xs hover:shadow-md transition-all h-52 sm:h-64 flex flex-col justify-end p-4 sm:p-5"
+                          >
+                            <img
+                              src={cat.image}
+                              alt={cat.name}
+                              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                            <div className="relative text-white z-10">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                                {cat.itemCount || "Featured"}
+                              </p>
+                              <h4 className="text-lg sm:text-xl font-black text-white">
+                                {cat.name}
+                              </h4>
+                            </div>
+                          </a>
+                        ))}
+                      </div>
                     </div>
-                    <h5 className="font-bold text-slate-900 text-sm">{rev.title}</h5>
-                    <p className="text-xs text-slate-600 leading-relaxed italic">
-                      “{rev.text}”
-                    </p>
-                    <div className="pt-1 flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-bold text-slate-800">{rev.author}</span>
-                      <span className="text-[11px]">{rev.date}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
+                  </section>
+                );
+              }
 
-        {/* ABOUT SECTION */}
-        {aboutSection && (
-          <section className="py-12 sm:py-20 px-4 sm:px-6 border-b border-slate-200">
-            <div className="max-w-4xl mx-auto space-y-6 text-center">
-              <span
-                style={{ color: theme.accentColor || "#4f46e5" }}
-                className="inline-block text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full bg-slate-100 border border-slate-200"
-              >
-                OUR HERITAGE
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-                {aboutSection.data?.title || `About ${brand.name}`}
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
-                {aboutSection.data?.content || brand.description}
-              </p>
-              {Array.isArray(aboutSection.data?.highlights) && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-left">
-                  {aboutSection.data.highlights.map((h: string, i: number) => (
+              case "products": {
+                const layout = sec.data?.layout || "grid";
+
+                // Variation: Horizontal Carousel
+                if (layout === "carousel") {
+                  return renderSectionWrapper(
+                    sec,
+                    <section id="products" className="py-10 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto">
+                      <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
+                        <div>
+                          <h3
+                            style={{ fontFamily: theme.headingFont || "inherit" }}
+                            className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight"
+                          >
+                            {sec.data?.title || "Featured Carousel"}
+                          </h3>
+                          <p className="text-xs text-slate-500 mt-0.5">{sec.data?.subtitle}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setCarouselIndex((prev) => Math.max(0, prev - 1))}
+                            disabled={carouselIndex === 0}
+                            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-30 border border-slate-200"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCarouselIndex((prev) =>
+                                Math.min(filteredProducts.length - 1, prev + 1)
+                              )
+                            }
+                            disabled={carouselIndex >= filteredProducts.length - 2}
+                            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-30 border border-slate-200"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-4 sm:gap-6 overflow-x-auto pb-4 scroll-smooth">
+                        {filteredProducts.map((p: any) => (
+                          <div
+                            key={p.id}
+                            className="w-64 sm:w-72 shrink-0 rounded-2xl bg-white border border-slate-200 p-4 shadow-xs"
+                          >
+                            <img
+                              src={p.images?.[0]}
+                              alt={p.title}
+                              className="w-full h-48 object-cover rounded-xl mb-3"
+                            />
+                            <h4 className="font-bold text-xs text-slate-900 line-clamp-1">
+                              {p.title}
+                            </h4>
+                            <p className="font-black text-sm text-slate-900 mt-1">
+                              {formatCurrency(p.price)}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => handleAdd(p)}
+                              style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
+                              className="w-full mt-3 py-2 rounded-xl text-white font-bold text-xs"
+                            >
+                              Add to Cart
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
+                // Default: Responsive Grid
+                return renderSectionWrapper(
+                  sec,
+                  <section id="products" className="py-10 sm:py-16 px-4 sm:px-6 max-w-7xl mx-auto">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8 pb-4 border-b border-slate-200">
+                      <div>
+                        <h3
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight"
+                        >
+                          {sec.data?.title || "Featured Products"}
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {sec.data?.subtitle ||
+                            "Direct-from-supplier inventory with verified stock sync."}
+                        </p>
+                      </div>
+
+                      <div className="text-xs font-semibold text-slate-500">
+                        Showing <strong className="text-slate-900">{filteredProducts.length}</strong>{" "}
+                        items
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+                      {filteredProducts.map((p: any) => {
+                        const discount =
+                          p.compareAtPrice && p.compareAtPrice > p.price
+                            ? Math.round(((p.compareAtPrice - p.price) / p.compareAtPrice) * 100)
+                            : null;
+
+                        return (
+                          <div
+                            key={p.id}
+                            className="group relative rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
+                          >
+                            <div className="relative aspect-square overflow-hidden bg-slate-100">
+                              <img
+                                src={
+                                  p.images?.[0] ||
+                                  "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80"
+                                }
+                                alt={p.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                              />
+                              {p.badge && (
+                                <span
+                                  style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
+                                  className="absolute top-2.5 left-2.5 text-[10px] font-black text-white px-2 py-0.5 rounded-md shadow-xs"
+                                >
+                                  {p.badge}
+                                </span>
+                              )}
+                              {discount && (
+                                <span className="absolute top-2.5 right-2.5 text-[10px] font-black bg-rose-600 text-white px-2 py-0.5 rounded-md shadow-xs">
+                                  Save {discount}%
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
+                              <div>
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                                  {p.category || "Authentic Spec"}
+                                </span>
+                                <h4 className="font-bold text-slate-900 text-xs sm:text-sm line-clamp-2 mt-0.5">
+                                  {p.title}
+                                </h4>
+                              </div>
+
+                              <div className="pt-2 flex items-center justify-between border-t border-slate-100">
+                                <div>
+                                  <span className="text-sm font-black text-slate-900">
+                                    {formatCurrency(p.price)}
+                                  </span>
+                                  {p.compareAtPrice && (
+                                    <span className="text-xs text-slate-400 line-through ml-1.5">
+                                      {formatCurrency(p.compareAtPrice)}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleAdd(p)}
+                                  style={{ backgroundColor: theme.accentColor || "#d97706" }}
+                                  className="px-3 py-1.5 rounded-xl text-white font-bold text-xs shadow-xs hover:opacity-95 transition-all flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                  <span>Add</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              }
+
+              case "promo_banner": {
+                return renderSectionWrapper(
+                  sec,
+                  <section className="py-8 px-4 sm:px-6">
                     <div
-                      key={i}
-                      className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-3"
+                      style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
+                      className="max-w-7xl mx-auto rounded-3xl p-6 sm:p-10 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6"
                     >
-                      <CheckCircle2
-                        style={{ color: theme.accentColor || "#4f46e5" }}
-                        className="w-5 h-5 shrink-0"
-                      />
-                      <span className="text-xs font-bold text-slate-800">{h}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
+                      <div className="space-y-2 text-center md:text-left">
+                        {sec.data?.code && (
+                          <span
+                            style={{ color: theme.accentColor || "#d97706" }}
+                            className="inline-block text-[10px] font-black tracking-widest uppercase px-3 py-1 rounded-full bg-white/10 border border-white/10"
+                          >
+                            CODE: {sec.data.code}
+                          </span>
+                        )}
+                        <h3
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-2xl sm:text-4xl font-black tracking-tight"
+                        >
+                          {sec.data?.headline || "Limited Promotional Offer"}
+                        </h3>
+                      </div>
 
-        {/* CONTACT SECTION */}
-        {contactSection && (
-          <section className="py-12 sm:py-20 px-4 sm:px-6 bg-slate-50/50 border-b border-slate-200">
-            <div className="max-w-4xl mx-auto text-center space-y-6">
-              <span
-                style={{ color: theme.accentColor || "#4f46e5" }}
-                className="inline-block text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full bg-white border border-slate-200"
-              >
-                CONCIERGE & SUPPORT
-              </span>
-              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-                {contactSection.data?.title || "Customer Support"}
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-                {contactSection.data?.email && (
-                  <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Email Concierge
+                      <a
+                        href={sec.data?.buttonLink || "#products"}
+                        style={{ backgroundColor: theme.accentColor || "#d97706" }}
+                        className="px-8 py-3.5 rounded-2xl text-white font-bold text-xs shadow-md hover:opacity-95 transition-all shrink-0 inline-flex items-center gap-2"
+                      >
+                        <span>{sec.data?.buttonText || "Claim Discount"}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </a>
                     </div>
-                    <div className="text-xs font-bold text-slate-900 break-all">
-                      {contactSection.data.email}
-                    </div>
-                  </div>
-                )}
-                {contactSection.data?.supportHours && (
-                  <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Hours of Operation
-                    </div>
-                    <div className="text-xs font-bold text-slate-900">
-                      {contactSection.data.supportHours}
-                    </div>
-                  </div>
-                )}
-                {contactSection.data?.address && (
-                  <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Fulfillment Hub
-                    </div>
-                    <div className="text-xs font-bold text-slate-900">
-                      {contactSection.data.address}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-        )}
+                  </section>
+                );
+              }
 
-        {/* NEWSLETTER SECTION */}
-        {newsletterSection && (
-          <section className="py-10 sm:py-16 px-4 sm:px-6 bg-slate-50/70 border-b border-slate-200">
-            <div className="max-w-2xl mx-auto text-center space-y-4">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center mx-auto">
-                <Mail className="w-5 h-5" />
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                {newsletterSection.data?.headline || "Stay Connected"}
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500">
-                {newsletterSection.data?.description ||
-                  "Subscribe for exclusive product drops and promotions."}
-              </p>
-
-              {newsletterSubmitted ? (
-                <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 flex items-center justify-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Thank you for subscribing! Check your inbox for updates.</span>
-                </div>
-              ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (newsletterEmail) setNewsletterSubmitted(true);
-                  }}
-                  className="flex flex-col sm:flex-row items-center gap-2 max-w-md mx-auto pt-2"
-                >
-                  <input
-                    type="email"
-                    required
-                    value={newsletterEmail}
-                    onChange={(e) => setNewsletterEmail(e.target.value)}
-                    placeholder={
-                      newsletterSection.data?.placeholder || "Enter your email address..."
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs outline-none focus:border-indigo-600"
-                  />
-                  <button
-                    type="submit"
-                    style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-white font-bold text-xs whitespace-nowrap hover:opacity-90 transition-all shadow-xs"
+              case "reviews":
+              case "testimonials": {
+                return renderSectionWrapper(
+                  sec,
+                  <section
+                    id="reviews"
+                    className="py-10 sm:py-16 px-4 sm:px-6 border-b border-slate-200 bg-white"
                   >
-                    {newsletterSection.data?.buttonText || "Subscribe"}
-                  </button>
-                </form>
-              )}
+                    <div className="max-w-7xl mx-auto space-y-8">
+                      <div className="text-center max-w-xl mx-auto">
+                        <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-widest block mb-1">
+                          Community Proof
+                        </span>
+                        <h3
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight"
+                        >
+                          {sec.data?.title || "Customer Reviews"}
+                        </h3>
+                        <p className="text-xs text-slate-500 mt-1">{sec.data?.subtitle}</p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+                        {(sec.data?.reviews || sec.data?.items || []).map(
+                          (rev: any, idx: number) => (
+                            <div
+                              key={rev.id || idx}
+                              className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3"
+                            >
+                              <div className="flex items-center gap-1 text-amber-400">
+                                {[...Array(rev.rating || 5)].map((_, i) => (
+                                  <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
+                                ))}
+                                <span className="text-[11px] font-bold text-slate-500 ml-2">
+                                  Verified Purchase
+                                </span>
+                              </div>
+                              {rev.title && (
+                                <h5 className="font-bold text-slate-900 text-sm">{rev.title}</h5>
+                              )}
+                              <p className="text-xs text-slate-600 leading-relaxed italic">
+                                “{rev.comment || rev.text}”
+                              </p>
+                              <div className="pt-1 flex items-center justify-between text-xs text-slate-500">
+                                <span className="font-bold text-slate-800">{rev.author}</span>
+                                <span className="text-[11px]">{rev.date || "Verified Customer"}</span>
+                              </div>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                );
+              }
+
+              case "image_text":
+              case "about": {
+                return renderSectionWrapper(
+                  sec,
+                  <section className="py-12 sm:py-20 px-4 sm:px-6 border-b border-slate-200">
+                    <div className="max-w-4xl mx-auto space-y-6 text-center">
+                      <span
+                        style={{ color: theme.accentColor || "#d97706" }}
+                        className="inline-block text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full bg-slate-100 border border-slate-200"
+                      >
+                        OUR HERITAGE
+                      </span>
+                      <h2
+                        style={{ fontFamily: theme.headingFont || "inherit" }}
+                        className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight"
+                      >
+                        {sec.data?.title || `About ${brand.name}`}
+                      </h2>
+                      <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl mx-auto">
+                        {sec.data?.content || brand.description}
+                      </p>
+                      {Array.isArray(sec.data?.highlights) && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-left">
+                          {sec.data.highlights.map((h: string, i: number) => (
+                            <div
+                              key={i}
+                              className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-3"
+                            >
+                              <CheckCircle2
+                                style={{ color: theme.accentColor || "#d97706" }}
+                                className="w-5 h-5 shrink-0"
+                              />
+                              <span className="text-xs font-bold text-slate-800">{h}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                );
+              }
+
+              case "faq": {
+                const items = sec.data?.items || [
+                  {
+                    q: "How are the products packaged for shipping?",
+                    a: "All items are packed in multi-layered, vacuum-sealed containers to preserve freshness during transit.",
+                  },
+                  {
+                    q: "What is your return policy?",
+                    a: "We offer a 30-day satisfaction guarantee on unopened items.",
+                  },
+                  {
+                    q: "How long does delivery take?",
+                    a: "Standard shipping takes 3-5 business days. Express shipping arrives in 48 hours.",
+                  },
+                ];
+
+                return renderSectionWrapper(
+                  sec,
+                  <section className="py-12 sm:py-20 px-4 sm:px-6 border-b border-slate-200 bg-slate-50/50">
+                    <div className="max-w-3xl mx-auto space-y-8">
+                      <div className="text-center space-y-2">
+                        <span
+                          style={{ color: theme.accentColor || "#d97706" }}
+                          className="text-xs font-black uppercase tracking-wider"
+                        >
+                          Questions & Answers
+                        </span>
+                        <h3
+                          style={{ fontFamily: theme.headingFont || "inherit" }}
+                          className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight"
+                        >
+                          {sec.data?.title || "Frequently Asked Questions"}
+                        </h3>
+                      </div>
+
+                      <div className="space-y-3">
+                        {items.map((item: any, idx: number) => {
+                          const isOpen = openFaqIndex === idx;
+                          return (
+                            <div
+                              key={idx}
+                              className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-2xs"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                                className="w-full p-5 text-left font-bold text-xs sm:text-sm text-slate-900 flex items-center justify-between gap-4 cursor-pointer"
+                              >
+                                <span>{item.q || item.question}</span>
+                                {isOpen ? (
+                                  <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                                ) : (
+                                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                                )}
+                              </button>
+                              {isOpen && (
+                                <div className="px-5 pb-5 text-xs text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+                                  {item.a || item.answer}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </section>
+                );
+              }
+
+              case "contact": {
+                return renderSectionWrapper(
+                  sec,
+                  <section className="py-12 sm:py-20 px-4 sm:px-6 bg-slate-50/50 border-b border-slate-200">
+                    <div className="max-w-4xl mx-auto text-center space-y-6">
+                      <span
+                        style={{ color: theme.accentColor || "#d97706" }}
+                        className="inline-block text-xs font-black tracking-widest uppercase px-3 py-1 rounded-full bg-white border border-slate-200"
+                      >
+                        CONCIERGE & SUPPORT
+                      </span>
+                      <h2
+                        style={{ fontFamily: theme.headingFont || "inherit" }}
+                        className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight"
+                      >
+                        {sec.data?.title || "Get In Touch"}
+                      </h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 text-left">
+                        <div className="p-5 rounded-2xl bg-white border border-slate-200">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                            Email
+                          </span>
+                          <span className="font-bold text-xs text-slate-900 break-all">
+                            {sec.data?.email || `support@${brand.slug || "store"}.com`}
+                          </span>
+                        </div>
+                        <div className="p-5 rounded-2xl bg-white border border-slate-200">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                            Hours
+                          </span>
+                          <span className="font-bold text-xs text-slate-900">
+                            {sec.data?.supportHours || "24/7 Dedicated Support"}
+                          </span>
+                        </div>
+                        <div className="p-5 rounded-2xl bg-white border border-slate-200">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                            Headquarters
+                          </span>
+                          <span className="font-bold text-xs text-slate-900">
+                            {sec.data?.address || "Global Fulfillment Network"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                );
+              }
+
+              case "newsletter": {
+                return renderSectionWrapper(
+                  sec,
+                  <section className="py-12 sm:py-16 px-4 sm:px-6 max-w-4xl mx-auto text-center space-y-5">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto">
+                      <Mail className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1">
+                      <h3
+                        style={{ fontFamily: theme.headingFont || "inherit" }}
+                        className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight"
+                      >
+                        {sec.data?.title || "Join the Circle"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                        {sec.data?.description ||
+                          "Receive secret drops, private discounts, and seasonal releases."}
+                      </p>
+                    </div>
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (newsletterEmail) setNewsletterSubmitted(true);
+                      }}
+                      className="max-w-md mx-auto flex gap-2"
+                    >
+                      <input
+                        type="email"
+                        required
+                        value={newsletterEmail}
+                        onChange={(e) => setNewsletterEmail(e.target.value)}
+                        placeholder="Enter your email address..."
+                        className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 outline-none focus:bg-white focus:border-emerald-600 transition-all"
+                      />
+                      <button
+                        type="submit"
+                        style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
+                        className="px-6 py-3 rounded-xl text-white font-bold text-xs shadow-sm hover:opacity-95 transition-all shrink-0 cursor-pointer"
+                      >
+                        {newsletterSubmitted ? "Subscribed!" : "Subscribe"}
+                      </button>
+                    </form>
+                  </section>
+                );
+              }
+
+              default:
+                return null;
+            }
+          })}
+
+        {/* FOOTER */}
+        <footer
+          style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
+          className="text-white py-12 px-4 sm:px-6 border-t border-slate-800"
+        >
+          <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+            <div>
+              <span
+                style={{ fontFamily: theme.headingFont || "inherit" }}
+                className="text-lg font-black tracking-tight"
+              >
+                {brand.name}
+              </span>
+              <p className="text-xs text-slate-400 mt-1 max-w-md">{brand.tagline}</p>
             </div>
-          </section>
-        )}
+
+            <div className="text-xs text-slate-400">
+              © {new Date().getFullYear()} {brand.name}. Powered by DropPilot Autonomous SaaS.
+            </div>
+          </div>
+        </footer>
       </div>
 
-      {/* FOOTER */}
-      <footer className="border-t border-slate-200 py-8 sm:py-10 px-4 sm:px-6 bg-white">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 text-center sm:text-left">
-          <div>
-            <span className="font-black text-slate-900 text-sm mr-2">{brand.name}</span>
-            <span>— {brand.tagline}</span>
-          </div>
-          <div>
-            <span>© {new Date().getFullYear()} {brand.name}. Powered by DropPilot SaaS.</span>
-          </div>
-        </div>
-      </footer>
-
-      {/* SHOPPING CART DRAWER */}
+      {/* SLIDE-OUT CART DRAWER */}
       {isCartOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-white border-l border-slate-200 h-full flex flex-col justify-between p-4 sm:p-6 shadow-2xl">
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
+        <div className="fixed inset-0 z-50 overflow-hidden">
+          <div
+            onClick={() => setIsCartOpen(false)}
+            className="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
+          />
+
+          <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+            <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between">
+              {/* Header */}
+              <div className="p-5 border-b border-slate-200 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <ShoppingBag className="w-5 h-5 text-indigo-600" />
-                  <h3 className="font-black text-slate-900 text-base">Your Cart</h3>
+                  <ShoppingBag
+                    style={{ color: theme.accentColor || "#d97706" }}
+                    className="w-5 h-5"
+                  />
+                  <h3 className="font-black text-slate-900 text-sm">Shopping Cart</h3>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                    {cartItemCount}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsCartOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-800"
+                  className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {cart.length === 0 ? (
-                <div className="text-center py-20 text-slate-400 text-xs font-medium">
-                  Your cart is currently empty.
-                </div>
-              ) : (
-                <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
-                  {cart.map((item, idx) => (
+              {/* Items List */}
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {cart.length === 0 ? (
+                  <div className="text-center py-12 space-y-3">
+                    <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto" />
+                    <p className="text-xs font-bold text-slate-500">Your shopping cart is empty.</p>
+                  </div>
+                ) : (
+                  cart.map((item, idx) => (
                     <div
-                      key={idx}
-                      className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs"
+                      key={item.product.id || idx}
+                      className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200"
                     >
-                      <div className="overflow-hidden max-w-[200px]">
-                        <div className="font-bold text-slate-900 truncate">
+                      <img
+                        src={
+                          item.product.images?.[0] ||
+                          "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=200&q=80"
+                        }
+                        alt={item.product.title}
+                        className="w-14 h-14 rounded-xl object-cover"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <h5 className="font-bold text-xs text-slate-900 truncate">
                           {item.product.title}
-                        </div>
-                        <div className="text-indigo-600 font-black mt-0.5">
-                          {formatCurrency(item.product.price, "USD")}
-                        </div>
+                        </h5>
+                        <p className="text-xs font-black text-slate-800 mt-0.5">
+                          {formatCurrency(item.product.price)}
+                        </p>
                       </div>
 
-                      <div className="flex items-center gap-2 bg-white border border-slate-200 px-2 py-1 rounded-xl">
+                      <div className="flex items-center gap-2 border rounded-lg bg-white px-2 py-1">
                         <button
                           type="button"
                           onClick={() => updateQty(idx, -1)}
-                          className="p-0.5 text-slate-400 hover:text-slate-700"
+                          className="text-slate-500 hover:text-slate-900"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
-                        <span className="font-bold text-slate-900 text-xs w-4 text-center">
-                          {item.quantity}
-                        </span>
+                        <span className="text-xs font-bold">{item.quantity}</span>
                         <button
                           type="button"
                           onClick={() => updateQty(idx, 1)}
-                          className="p-0.5 text-slate-400 hover:text-slate-700"
+                          className="text-slate-500 hover:text-slate-900"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
                       </div>
                     </div>
-                  ))}
+                  ))
+                )}
+              </div>
+
+              {/* Checkout Footer */}
+              {cart.length > 0 && (
+                <div className="p-5 border-t border-slate-200 bg-slate-50/60 space-y-3">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+                    <span>Subtotal</span>
+                    <span className="text-slate-900 font-black text-sm">
+                      {formatCurrency(cartTotal)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      alert("Demo Checkout: Powered by DropPilot Multi-Tenant Razorpay Gateway.");
+                    }}
+                    style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
+                    className="w-full py-3.5 rounded-xl text-white font-bold text-xs shadow-md hover:opacity-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Proceed to Express Checkout</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
               )}
             </div>
-
-            {cart.length > 0 && (
-              <div className="pt-4 border-t border-slate-100 space-y-4">
-                <div className="flex justify-between font-black text-sm text-slate-900">
-                  <span>Estimated Total</span>
-                  <span className="text-indigo-600">{formatCurrency(cartTotal, "USD")}</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsCartOpen(false);
-                    setIsCheckoutOpen(true);
-                  }}
-                  style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
-                  className="w-full py-3.5 rounded-xl text-white font-bold text-xs shadow-sm hover:opacity-95 transition-all flex items-center justify-center gap-2"
-                >
-                  <span>Proceed to Checkout</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* PRODUCT QUICK VIEW MODAL */}
-      {selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full border border-slate-200 shadow-2xl relative space-y-4">
-            <button
-              type="button"
-              onClick={() => setSelectedProduct(null)}
-              className="absolute right-4 top-4 p-1 rounded-lg text-slate-400 hover:text-slate-700"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="rounded-2xl overflow-hidden bg-slate-100 aspect-video">
-              <img
-                src={selectedProduct.images?.[0]}
-                alt={selectedProduct.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-
-            <div>
-              <span className="text-[10px] font-bold text-indigo-600 uppercase">
-                {selectedProduct.category || "General"}
-              </span>
-              <h3 className="text-lg font-black text-slate-900">{selectedProduct.title}</h3>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                {selectedProduct.description}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <span className="text-xl font-black text-slate-900">
-                {formatCurrency(selectedProduct.price, "USD")}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  handleAdd(selectedProduct);
-                  setSelectedProduct(null);
-                }}
-                style={{ backgroundColor: theme.accentColor || "#4f46e5" }}
-                className="px-6 py-2.5 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95"
-              >
-                Add to Cart
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CHECKOUT MODAL */}
-      {isCheckoutOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-slate-200 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => setIsCheckoutOpen(false)}
-              className="absolute right-4 top-4 p-1.5 rounded-xl text-slate-400 hover:text-slate-700 bg-slate-100"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="mb-6">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                Direct Merchant Checkout
-              </span>
-              <h3 className="text-xl font-black text-slate-900">Complete Your Order</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Enter your shipping address to finalize delivery from {brand.name}.
-              </p>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const formData = new FormData(e.currentTarget);
-                const orderPayload = {
-                  customer: {
-                    name: formData.get("name") as string,
-                    email: formData.get("email") as string,
-                  },
-                  shippingAddress: {
-                    name: formData.get("name") as string,
-                    addressLine1: formData.get("address") as string,
-                    city: formData.get("city") as string,
-                    state: formData.get("state") as string,
-                    postalCode: formData.get("zip") as string,
-                    country: "United States",
-                  },
-                  items: cart.map((item) => ({
-                    productId: item.product.id,
-                    quantity: item.quantity,
-                  })),
-                };
-
-                if (onCheckoutSubmit) {
-                  try {
-                    const res = await onCheckoutSubmit(orderPayload);
-                    if (res?.order) {
-                      setOrderConfirmed(res.order);
-                      setCart([]);
-                      setIsCheckoutOpen(false);
-                      return;
-                    }
-                  } catch (err: any) {
-                    alert(err?.message || "Checkout failed. Please try again.");
-                    return;
-                  }
-                }
-
-                // Default simulated preview checkout
-                setOrderConfirmed({
-                  orderNumber: `ORD-${Math.floor(100000 + Math.random() * 900000)}`,
-                  totalAmount: cartTotal + (cartTotal >= 75 ? 0 : 9.99) + cartTotal * 0.08,
-                  currency: "USD",
-                  shippingAddress: { name: (formData.get("name") as string) || "Customer" },
-                  fulfillment: { status: "PROCESSING" },
-                });
-                setCart([]);
-                setIsCheckoutOpen(false);
-              }}
-              className="space-y-4 text-xs"
-            >
-              <div>
-                <label className="block text-slate-700 font-bold mb-1">Full Name</label>
-                <input
-                  name="name"
-                  type="text"
-                  required
-                  defaultValue="Jane Doe"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-indigo-600 focus:bg-white transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-bold mb-1">Email Address</label>
-                <input
-                  name="email"
-                  type="email"
-                  required
-                  defaultValue="jane.doe@example.com"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-indigo-600 focus:bg-white transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-700 font-bold mb-1">Street Address</label>
-                <input
-                  name="address"
-                  type="text"
-                  required
-                  defaultValue="742 Evergreen Terrace"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-indigo-600 focus:bg-white transition-all"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-slate-700 font-bold mb-1">City</label>
-                  <input
-                    name="city"
-                    type="text"
-                    required
-                    defaultValue="Springfield"
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-indigo-600 focus:bg-white transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-bold mb-1">State</label>
-                  <input
-                    name="state"
-                    type="text"
-                    required
-                    defaultValue="OR"
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-indigo-600 focus:bg-white transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-bold mb-1">Postal Code</label>
-                  <input
-                    name="zip"
-                    type="text"
-                    required
-                    defaultValue="97477"
-                    className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 outline-none focus:border-indigo-600 focus:bg-white transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 mt-2">
-                <div className="flex justify-between text-slate-500">
-                  <span>Subtotal ({cartItemCount} items):</span>
-                  <span className="font-bold text-slate-800">{formatCurrency(cartTotal, "USD")}</span>
-                </div>
-                <div className="flex justify-between text-slate-500">
-                  <span>Estimated Shipping:</span>
-                  <span className="font-bold text-slate-800">
-                    {cartTotal >= 75 ? "FREE" : "$9.99"}
-                  </span>
-                </div>
-                <div className="flex justify-between font-black text-slate-900 pt-2 border-t border-slate-200 text-sm">
-                  <span>Total Authorized:</span>
-                  <span className="text-emerald-600">
-                    {formatCurrency(cartTotal + (cartTotal >= 75 ? 0 : 9.99) + cartTotal * 0.08, "USD")}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
-                className="w-full py-3.5 rounded-xl text-white font-bold text-xs shadow-md hover:opacity-95 transition-all flex items-center justify-center gap-2"
-              >
-                <span>Authorize & Pay with Razorpay</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ORDER CONFIRMATION MODAL */}
-      {orderConfirmed && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl p-8 max-w-md w-full border border-slate-200 text-center shadow-2xl space-y-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mx-auto">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-
-            <div>
-              <h3 className="text-xl font-black text-slate-900">Order Placed Successfully!</h3>
-              <p className="text-xs text-slate-500 mt-1 font-mono">
-                Order ID: <strong>{orderConfirmed.orderNumber}</strong>
-              </p>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left space-y-2">
-              <div className="flex justify-between text-slate-500">
-                <span>Total Paid:</span>
-                <span className="font-black text-emerald-600">
-                  {formatCurrency(orderConfirmed.totalAmount, orderConfirmed.currency || "USD")}
-                </span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>Delivery Recipient:</span>
-                <span className="font-bold text-slate-800">
-                  {orderConfirmed.shippingAddress?.name || "Customer"}
-                </span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>Fulfillment Status:</span>
-                <span className="font-bold text-indigo-600">
-                  {orderConfirmed.fulfillment?.status || "IN_TRANSIT"}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setOrderConfirmed(null)}
-              style={{ backgroundColor: theme.primaryColor || "#0f172a" }}
-              className="w-full py-3 rounded-xl text-white text-xs font-bold shadow-sm hover:opacity-95 transition-all"
-            >
-              Continue Browsing Store
-            </button>
           </div>
         </div>
       )}

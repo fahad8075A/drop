@@ -99,6 +99,7 @@ model User {
   subscriptions        Subscription[]
   auditLogs            AuditLog[]
   notifications        Notification[]
+  aiUsages             AIUsage[]
 
   @@index([email])
 }
@@ -130,6 +131,10 @@ model Store {
   supplierConnections SupplierConnection[]
   fulfillments     Fulfillment[]
   auditLogs        AuditLog[]
+  storeAIConfigurations StoreAIConfiguration[]
+  storeAIConversations  StoreAIConversation[]
+  storeAIRevisions     StoreAIRevision[]
+  aiUsages             AIUsage[]
 
   @@index([slug])
   @@index([status])
@@ -548,4 +553,67 @@ model BackgroundJob {
   updatedAt   DateTime @updatedAt
 
   @@index([status, runAt])
+}
+
+// -------------------------------------------------------------
+// STORE AI CONFIGURATION, CONVERSATIONS & REVISIONS
+// -------------------------------------------------------------
+
+model StoreAIConfiguration {
+  id            String   @id @default(uuid())
+  tenantId      String
+  storeId       String
+  configuration Json
+  version       Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([tenantId])
+}
+
+model StoreAIConversation {
+  id        String   @id @default(uuid())
+  tenantId  String
+  storeId   String
+  role      String   // user, assistant, system
+  message   String
+  createdAt DateTime @default(now())
+
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([tenantId])
+}
+
+model StoreAIRevision {
+  id                String   @id @default(uuid())
+  tenantId          String
+  storeId           String
+  version           Int
+  configuration     Json
+  changeDescription String
+  createdAt         DateTime @default(now())
+
+  store             Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([tenantId])
+}
+
+model AIUsage {
+  id          String   @id @default(uuid())
+  tenantId    String
+  storeId     String
+  requestType String   // "GENERATE", "CUSTOMIZE"
+  tokenUsage  Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([tenantId])
 }

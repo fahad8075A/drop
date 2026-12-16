@@ -1,5 +1,6 @@
 import { memoryDb } from "../../services/db.js";
 import { getOpenAIClient, getOpenAIModel, MODEL_FALLBACK_CHAIN } from "./openai.client.js";
+import { AppError } from "../../utils/response.js";
 import crypto from "crypto";
 
 export interface GeneratedStoreConfig {
@@ -35,7 +36,10 @@ export interface GeneratedStoreConfig {
       | "products"
       | "promo_banner"
       | "reviews"
+      | "testimonials"
       | "about"
+      | "image_text"
+      | "faq"
       | "contact"
       | "newsletter"
       | "footer";
@@ -164,6 +168,7 @@ Section requirements:
 - Include at least: "hero", "categories", "products", "promo_banner", "reviews", "newsletter", "footer".
 - If the user asks for "about", include an "about" section with "title", "content", and "highlights".
 - If the user asks for "contact", include a "contact" section with "title", "email", "supportHours", and "address".
+- Recognize cultural, regional, and niche themes (e.g. traditional Kerala pickle or ethnic grocery stores with deep forest green #14532D, warm amber #D97706, and cream #FFFDF7 palette, serif typography, authentic item varieties, and customer reviews).
 - Provide 4 to 8 realistic, desirable sample products with realistic retail prices, supplier costs, and lifestyle Unsplash images.`;
 
     const userMessage = JSON.stringify({
@@ -229,6 +234,7 @@ Section requirements:
       prompt: string;
       storeName?: string;
       category?: string;
+      preserveSlug?: string;
       brandColors?: { primary?: string; accent?: string; background?: string };
     }
   ): GeneratedStoreConfig {
@@ -238,7 +244,7 @@ Section requirements:
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
-    const uniqueSlug = `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`;
+    const uniqueSlug = params.preserveSlug || `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`;
 
     return {
       brand: {
@@ -412,7 +418,8 @@ Output ONLY a valid JSON object matching:
         return {
           updatedConfig: this.sanitizeStoreConfig(parsed.updatedConfig, {
             prompt: params.prompt,
-            storeName: parsed.updatedConfig?.brand?.name || params.currentConfig.brand.name,
+            storeName: parsed.updatedConfig?.brand?.name || params.currentConfig.brand?.name,
+            preserveSlug: params.currentConfig.brand?.slug,
           }),
           changesSummary: parsed.changesSummary || "Updated storefront styling and sections.",
         };
@@ -442,9 +449,15 @@ Output ONLY a valid JSON object matching:
     const updated = JSON.parse(JSON.stringify(params.currentConfig)) as GeneratedStoreConfig;
     const changes: string[] = [];
 
-    if (p.includes("emerald") || p.includes("green")) {
-      updated.theme.primaryColor = "#064E3B";
-      updated.theme.accentColor = "#10B981";
+    if (p.includes("kerala") || p.includes("pickle") || p.includes("dark green and cream") || p.includes("traditional")) {
+      updated.theme.primaryColor = "#14532D";
+      updated.theme.accentColor = "#D97706";
+      updated.theme.backgroundColor = "#FFFDF7";
+      updated.theme.headingFont = "Playfair Display, serif";
+      changes.push("Applied authentic Kerala traditional theme with dark forest green (#14532D), warm amber gold (#D97706), and cream background (#FFFDF7).");
+    } else if (p.includes("emerald") || p.includes("green")) {
+      updated.theme.primaryColor = "#064e3b";
+      updated.theme.accentColor = "#10b981";
       changes.push("Updated theme colors to emerald green palette.");
     } else if (p.includes("gold") || p.includes("black and gold")) {
       updated.theme.primaryColor = "#000000";
@@ -519,6 +532,79 @@ Output ONLY a valid JSON object matching:
       }
     }
 
+    if (p.includes("carousel")) {
+      const prodSection = updated.sections.find((s) => s.type === "products");
+      if (prodSection) {
+        prodSection.enabled = true;
+        prodSection.data = { ...prodSection.data, layout: "carousel" };
+        changes.push("Switched product showcase to horizontal sliding carousel layout.");
+      }
+    }
+
+    if (p.includes("faq")) {
+      const hasFaq = updated.sections.some((s) => s.type === "faq");
+      if (!hasFaq) {
+        updated.sections.push({
+          id: `sec-faq-${Date.now()}`,
+          type: "faq",
+          enabled: true,
+          data: {
+            title: "Frequently Asked Questions",
+            items: [
+              { q: "How long does shipping take?", a: "Standard tracked delivery takes 3-5 business days worldwide." },
+              { q: "Do you offer returns?", a: "Yes, every order is backed by our 30-day satisfaction guarantee." },
+            ],
+          },
+        });
+        changes.push("Added interactive FAQ accordion section.");
+      }
+    }
+
+    if (p.includes("testimonial") || p.includes("review")) {
+      const existingReviews = updated.sections.find((s) => s.type === "reviews");
+      if (existingReviews) {
+        existingReviews.enabled = true;
+        changes.push("Enabled customer testimonials and verified reviews section.");
+      } else {
+        updated.sections.push({
+          id: `sec-reviews-${Date.now()}`,
+          type: "reviews",
+          enabled: true,
+          data: {
+            title: "Verified Customer Reviews",
+            reviews: [
+              { author: "Alex M.", rating: 5, comment: "Exceptional quality and super fast shipping!" },
+              { author: "Priya K.", rating: 5, comment: "Exceeded my expectations. Highly recommend." },
+            ],
+          },
+        });
+        changes.push("Added customer testimonials section.");
+      }
+    }
+
+    if (p.includes("transparent") && p.includes("header")) {
+      (updated.header as any).transparent = true;
+      changes.push("Updated storefront header to translucent glass style.");
+    }
+
+    if (p.includes("remove") && p.includes("newsletter")) {
+      updated.sections = updated.sections.filter((s) => s.type !== "newsletter");
+      changes.push("Removed newsletter signup section.");
+    }
+
+    if (p.includes("playfair") || p.includes("serif")) {
+      updated.theme.headingFont = "Playfair Display";
+      changes.push("Updated heading typography to Playfair Display serif.");
+    }
+
+    if (p.includes("larger") && p.includes("hero")) {
+      const hero = updated.sections.find((s) => s.type === "hero");
+      if (hero) {
+        hero.data = { ...hero.data, layout: "full_width" };
+        changes.push("Expanded hero section to full-width showcase.");
+      }
+    }
+
     if (changes.length === 0) {
       changes.push("Refined store layout, fonts, and button contrast per your instructions.");
     }
@@ -533,11 +619,20 @@ Output ONLY a valid JSON object matching:
    * Verifies tenant ownership on store operations
    */
   async verifyStoreOwnership(userId: string, storeId: string): Promise<boolean> {
+    const user = memoryDb.users.find((u) => u.id === userId);
+    if (user?.role === "PLATFORM_ADMIN") {
+      return true;
+    }
+
     const membership = memoryDb.memberships.find(
       (m) => m.userId === userId && m.storeId === storeId
     );
     if (!membership || !["OWNER", "ADMIN", "EDITOR"].includes(membership.role)) {
-      throw new Error("Tenant isolation violation: You do not have permission to access or modify this store.");
+      throw new AppError(
+        "Tenant isolation violation: You do not have permission to access or modify this store.",
+        403,
+        "TENANT_ACCESS_DENIED"
+      );
     }
     return true;
   }
@@ -609,9 +704,32 @@ Output ONLY a valid JSON object matching:
    * Retrieves conversation threads for user's stores.
    */
   async getUserConversations(userId: string, storeId?: string) {
-    const stores = memoryDb.memberships
-      .filter((m) => m.userId === userId)
-      .map((m) => m.storeId);
+    if (storeId) {
+      await this.verifyStoreOwnership(userId, storeId);
+      let conversation = memoryDb.aiConversations.find(
+        (c) => c.storeId === storeId && c.userId === userId
+      );
+      if (!conversation) {
+        conversation = {
+          id: `conv_${crypto.randomUUID().slice(0, 8)}`,
+          storeId,
+          userId,
+          title: "Store Builder Studio Assistant",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        memoryDb.aiConversations.push(conversation);
+      }
+
+      const messages = memoryDb.aiMessages
+        .filter((m) => m.conversationId === conversation.id)
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+      return {
+        conversation,
+        messages,
+      };
+    }
 
     const filtered = memoryDb.aiUsage
       .filter((u) => u.userId === userId)
@@ -619,6 +737,50 @@ Output ONLY a valid JSON object matching:
       .reverse();
 
     return filtered;
+  }
+
+  /**
+   * Appends an AI message to a store's conversation history
+   */
+  async addStoreMessage(
+    userId: string,
+    data: {
+      storeId: string;
+      role: "user" | "assistant" | "system";
+      content: string;
+      rawJson?: any;
+    }
+  ) {
+    let conversation = memoryDb.aiConversations.find(
+      (c) => c.storeId === data.storeId && c.userId === userId
+    );
+
+    if (!conversation) {
+      conversation = {
+        id: `conv_${crypto.randomUUID().slice(0, 8)}`,
+        storeId: data.storeId,
+        userId,
+        title: "Store Builder Studio Assistant",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      memoryDb.aiConversations.push(conversation);
+    }
+
+    const newMessage = {
+      id: `msg_${crypto.randomUUID().slice(0, 8)}`,
+      conversationId: conversation.id,
+      role: data.role,
+      content: data.content,
+      rawJson: data.rawJson || null,
+      tokensUsed: 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    memoryDb.aiMessages.push(newMessage);
+    conversation.updatedAt = new Date().toISOString();
+
+    return newMessage;
   }
 
   /**
@@ -641,14 +803,23 @@ Output ONLY a valid JSON object matching:
       (s) => s.userId === userId && s.status === "ACTIVE"
     );
     if (!subscription) {
-      throw new Error(
-        "Active paid subscription required. Please select a plan and complete your payment with Razorpay."
+      throw new AppError(
+        "Active paid subscription required. Please select a plan and complete your payment with Razorpay.",
+        403,
+        "SUBSCRIPTION_REQUIRED"
       );
     }
     const plan = memoryDb.plans.find((p) => p.id === subscription.planId);
     const maxStores = plan ? plan.maxStores : 1;
 
+    if (data.storeId) {
+      await this.verifyStoreOwnership(userId, data.storeId);
+    }
+
     let store = data.storeId ? memoryDb.stores.find((s) => s.id === data.storeId) : null;
+    if (data.storeId && !store) {
+      throw new AppError("Store not found.", 404, "STORE_NOT_FOUND");
+    }
 
     if (!store) {
       // Check existing owned stores count
@@ -657,8 +828,10 @@ Output ONLY a valid JSON object matching:
       ).length;
 
       if (existingOwned >= maxStores) {
-        throw new Error(
-          `Subscription limit reached. Your ${plan?.name || "current"} plan allows up to ${maxStores} store(s). Please upgrade your subscription to create more stores.`
+        throw new AppError(
+          `Subscription limit reached. Your ${plan?.name || "current"} plan allows up to ${maxStores} store(s). Please upgrade your subscription to create more stores.`,
+          403,
+          "PLAN_LIMIT_REACHED"
         );
       }
 
@@ -666,7 +839,11 @@ Output ONLY a valid JSON object matching:
       const normalizedSlug = data.slug.toLowerCase().trim();
       const existingSlug = memoryDb.stores.find((s) => s.slug === normalizedSlug);
       if (existingSlug) {
-        throw new Error(`The store URL slug '${normalizedSlug}' is already claimed. Please choose a different slug.`);
+        throw new AppError(
+          `The store URL slug '${normalizedSlug}' is already claimed. Please choose a different slug.`,
+          409,
+          "SLUG_TAKEN"
+        );
       }
 
       store = {
@@ -806,7 +983,9 @@ Output ONLY a valid JSON object matching:
     const promptLower = params.prompt.toLowerCase();
 
     let archetype = "general";
-    if (promptLower.includes("sneaker") || promptLower.includes("shoe") || promptLower.includes("kicks") || promptLower.includes("footwear")) {
+    if (promptLower.includes("kerala") || promptLower.includes("pickle") || promptLower.includes("achar") || promptLower.includes("traditional")) {
+      archetype = "kerala_pickle";
+    } else if (promptLower.includes("sneaker") || promptLower.includes("shoe") || promptLower.includes("kicks") || promptLower.includes("footwear")) {
       archetype = "sneakers";
     } else if (promptLower.includes("coffee") || promptLower.includes("roast") || promptLower.includes("tea") || promptLower.includes("cafe")) {
       archetype = "coffee";
@@ -831,6 +1010,7 @@ Output ONLY a valid JSON object matching:
         storeName = nameMatch[1].trim();
       } else {
         const namesByArchetype: Record<string, string> = {
+          kerala_pickle: "Malabar Heritage Pickles",
           sneakers: "UrbanStep Kicks",
           coffee: "Artisan Roast Co.",
           tech: "Pulse Audio Labs",
@@ -852,8 +1032,225 @@ Output ONLY a valid JSON object matching:
     const slug = `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`;
 
     const isGold = promptLower.includes("gold");
-    const primaryColor = params.brandColors?.primary || (isGold ? "#000000" : "#0F172A");
-    const accentColor = params.brandColors?.accent || (isGold ? "#D4AF37" : "#635BFF");
+    const isKerala = archetype === "kerala_pickle";
+
+    const primaryColor = params.brandColors?.primary || (isKerala ? "#14532D" : isGold ? "#000000" : "#0F172A");
+    const accentColor = params.brandColors?.accent || (isKerala ? "#D97706" : isGold ? "#D4AF37" : "#635BFF");
+    const backgroundColor = params.brandColors?.background || (isKerala ? "#FFFDF7" : "#FFFFFF");
+    const cardBackgroundColor = isKerala ? "#FFFFFF" : "#F8FAFC";
+    const textColor = isKerala ? "#1C1917" : "#0F172A";
+    const headingFont = params.typography?.headingFont || (isKerala ? "Playfair Display, serif" : "Plus Jakarta Sans");
+    const bodyFont = params.typography?.bodyFont || "Inter";
+
+    if (isKerala) {
+      return {
+        brand: {
+          name: storeName,
+          tagline: "Authentic Sun-Cured Grandma's Recipes from God's Own Country",
+          category: params.category || "Gourmet Ethnic Pickles & Spices",
+          slug,
+          description: `Handcrafted Kerala pickles slow-cured in traditional Bharani jars with stone-ground spices and pure cold-pressed gingelly oil at ${storeName}.`,
+          seoTitle: `${storeName} | Authentic Kerala Pickles Online`,
+          seoDescription: `Order authentic traditional Kerala pickles online from ${storeName}. Kannimanga, mango, lime, garlic, and non-veg pickles with worldwide shipping.`,
+        },
+        theme: {
+          primaryColor,
+          accentColor,
+          backgroundColor,
+          cardBackgroundColor,
+          textColor,
+          headingFont,
+          bodyFont,
+        },
+        header: {
+          showAnnouncement: true,
+          announcementText: "🌿 100% Traditional Homemade Taste • Cold-Pressed Gingelly Oil • Free Worldwide Shipping over $40",
+          logoText: storeName,
+          navLinks: [
+            { label: "Pickle Jars", href: "#products" },
+            { label: "Categories", href: "#categories" },
+            { label: "Our Heritage", href: "#about" },
+            { label: "Reviews", href: "#reviews" },
+          ],
+        },
+        sections: [
+          {
+            id: "sec-hero",
+            type: "hero",
+            enabled: true,
+            data: {
+              badgeText: "Heirloom Kerala Taste",
+              headline: "Authentic Kerala Pickles Handcrafted with Love",
+              subheadline: "Small-batch, sun-cured pickles made with heirloom Malabar recipes, cold-pressed sesame oil, and aromatic spices.",
+              buttonText: "Explore Pickle Jars",
+              buttonLink: "#products",
+              secondaryButtonText: "Our Heritage",
+              secondaryButtonLink: "#about",
+              backgroundImage: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=1600&q=80",
+            },
+          },
+          {
+            id: "sec-categories",
+            type: "categories",
+            enabled: true,
+            data: {
+              title: "Explore Pickle Categories",
+              subtitle: "Handcrafted in small batches using sun-ripened tropical harvests.",
+              items: [
+                { id: "cat-1", name: "Tender Mango Pickles", slug: "mango", image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80", itemCount: "Bestseller" },
+                { id: "cat-2", name: "Lime & Bird's Eye Chilli", slug: "lime", image: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=800&q=80", itemCount: "Traditional" },
+                { id: "cat-3", name: "Garlic, Ginger & Inji Puli", slug: "garlic", image: "https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=800&q=80", itemCount: "Authentic" },
+              ],
+            },
+          },
+          {
+            id: "sec-products",
+            type: "products",
+            enabled: true,
+            data: {
+              title: "Artisanal Pickle Jars",
+              subtitle: "Preservative-free, authentic grandma's recipes cured under the Malabar sun.",
+            },
+          },
+          {
+            id: "sec-promo",
+            type: "promo_banner",
+            enabled: true,
+            data: {
+              headline: "Special Offer: Order Any 3 Jars & Get Free Malabar Banana Chips",
+              code: "KERALA15",
+              buttonText: "Shop the Harvest",
+              buttonLink: "#products",
+            },
+          },
+          {
+            id: "sec-reviews",
+            type: "reviews",
+            enabled: true,
+            data: {
+              title: "What Pickle Lovers Say",
+              reviews: [
+                { author: "Anjali Menon", rating: 5, comment: "Takes me right back to my grandmother's kitchen in Thrissur! The Kannimanga tender mango is sensational." },
+                { author: "Rahul Nair", rating: 5, comment: "Shipped to London in perfect airtight jars. Real gingelly oil flavor with zero artificial vinegar." },
+                { author: "Dr. Priya Pillai", rating: 5, comment: "Pure authentic spices with wonderful heat balance. Our family's go-to pickle brand now!" },
+              ],
+            },
+          },
+          {
+            id: "sec-about",
+            type: "about",
+            enabled: true,
+            data: {
+              title: `About ${storeName}`,
+              content: "Born in the coastal groves of Kerala, our pickles honor 4 generations of artisanal tradition. Every jar is made with hand-picked farm harvests, stone-ground spices, and naturally sun-cured in traditional ceramic Bharani jars.",
+              highlights: ["100% Preservative-Free", "Cold-Pressed Gingelly Oil", "Sun-Cured in Ceramic Bharanis", "Grandma's 100-Year Recipe"],
+            },
+          },
+          {
+            id: "sec-contact",
+            type: "contact",
+            enabled: true,
+            data: {
+              title: "Connect with Our Kitchen",
+              email: `kitchen@${slug}.droppilot.store`,
+              supportHours: "Mon - Sat: 9am - 7pm IST",
+              address: "Malabar Heritage Kitchen, Calicut, Kerala",
+            },
+          },
+          {
+            id: "sec-newsletter",
+            type: "newsletter",
+            enabled: true,
+            data: {
+              title: "Join the Spice Circle",
+              description: "Receive seasonal harvest alerts, grandma's secret recipes, and 15% off your first jar.",
+            },
+          },
+          {
+            id: "sec-footer",
+            type: "footer",
+            enabled: true,
+            data: {
+              copyright: `© 2026 ${storeName}. Authentic Kerala Pickles Powered by DropPilot.`,
+            },
+          },
+        ],
+        sampleProducts: [
+          {
+            id: "pk_1",
+            title: "Traditional Kannimanga Tender Mango Pickle (400g)",
+            description: "Whole baby tender mangoes pickled with roasted fenugreek, mustard seeds, and pure cold-pressed gingelly oil.",
+            price: 14.99,
+            compareAtPrice: 19.99,
+            cost: 4.5,
+            category: "Mango Pickles",
+            sku: "MAL-KANNI-01",
+            images: ["https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80"],
+            badge: "Bestseller",
+          },
+          {
+            id: "pk_2",
+            title: "Spicy Malabar Cut Mango Pickle (400g)",
+            description: "Sun-ripened raw mango cubes tossed in stone-ground Kashmiri and fiery bird's eye chilli powder.",
+            price: 12.99,
+            compareAtPrice: 16.99,
+            cost: 3.8,
+            category: "Mango Pickles",
+            sku: "MAL-MANGO-02",
+            images: ["https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=800&q=80"],
+            badge: "Grandma's Recipe",
+          },
+          {
+            id: "pk_3",
+            title: "Wild Gooseberry (Nellikka) Pickle (400g)",
+            description: "Fresh organic gooseberries slow-simmered in aromatic spices and sesame oil. Rich in natural Vitamin C.",
+            price: 13.99,
+            compareAtPrice: 18.0,
+            cost: 4.0,
+            category: "Gooseberry",
+            sku: "MAL-NELLI-03",
+            images: ["https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=800&q=80"],
+            badge: "Immunity Booster",
+          },
+          {
+            id: "pk_4",
+            title: "Fiery Kanthari (Bird's Eye) Lime Pickle (400g)",
+            description: "Sun-cured yellow lemons blended with fiery native bird's eye chillies from the Western Ghats.",
+            price: 15.99,
+            compareAtPrice: 21.0,
+            cost: 4.5,
+            category: "Lime Pickles",
+            sku: "MAL-LIME-04",
+            images: ["https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=800&q=80"],
+            badge: "Hot & Spicy",
+          },
+          {
+            id: "pk_5",
+            title: "Slow-Cooked Inji Puli (Ginger Tamarind Relish)",
+            description: "Crisp ginger shavings, green chillies, and jaggery reduced in dark tamarind pulp. Essential for traditional sadhya.",
+            price: 16.99,
+            compareAtPrice: 22.0,
+            cost: 5.0,
+            category: "Relishes",
+            sku: "MAL-INJI-05",
+            images: ["https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=800&q=80"],
+            badge: "Festive Special",
+          },
+          {
+            id: "pk_6",
+            title: "Authentic Malabar Dried Prawn Pickle (300g)",
+            description: "Crispy sundried Arabian Sea prawns cooked in spicy aromatic garlic and fenugreek gravy.",
+            price: 18.99,
+            compareAtPrice: 25.0,
+            cost: 6.5,
+            category: "Seafood Pickles",
+            sku: "MAL-PRAWN-06",
+            images: ["https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=800&q=80"],
+            badge: "Chef's Choice",
+          },
+        ],
+      };
+    }
 
     return {
       brand: {
